@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spellbound</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=Quicksand:wght@400;500;600;700&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    :root{
+      --parchment:#faf3e0;--parch-dark:#f0e4c8;--ink:#2c1810;--ink-light:#5a3e2b;
+      --gold:#c9a84c;--gold-glow:#e8c84c;--ruby:#a83232;--forest:#2d5a3d;--sky:#4a6fa5;
+      --shadow:rgba(44,24,16,0.15);--page-shadow:rgba(44,24,16,0.3);
+      --mood-bg:#1a0f0a;--mood-glow:rgba(201,168,76,0.05);
+    }
+    html,body{width:100%;height:100%;overflow:hidden;font-family:'Crimson Text',Georgia,serif;background:var(--mood-bg);color:var(--ink);transition:background 2s ease}
+
+    /* ── Mood backgrounds ──────────────────────────────────────── */
+    body.mood-wonder{--mood-bg:#1a0f1e;--mood-glow:rgba(160,100,220,0.08)}
+    body.mood-tension{--mood-bg:#1a0a0a;--mood-glow:rgba(200,50,50,0.06)}
+    body.mood-action{--mood-bg:#1a1008;--mood-glow:rgba(220,140,30,0.08)}
+    body.mood-calm{--mood-bg:#0a1a14;--mood-glow:rgba(60,180,120,0.06)}
+    body.mood-mysterious{--mood-bg:#0e0e1e;--mood-glow:rgba(80,80,200,0.08)}
+    body.mood-triumphant{--mood-bg:#1a1500;--mood-glow:rgba(220,200,50,0.1)}
+    body.mood-silly{--mood-bg:#1a100a;--mood-glow:rgba(220,160,60,0.08)}
+    body.mood-spooky{--mood-bg:#0a0a12;--mood-glow:rgba(100,60,180,0.06)}
+
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 30% 20%,var(--mood-glow),transparent 60%),radial-gradient(ellipse at 70% 80%,var(--mood-glow),transparent 60%);pointer-events:none;z-index:0;transition:background 2s ease}
+
+    /* ── Screens ────────────────────────────────────────────────── */
+    .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.6s ease;z-index:1;flex-direction:column}
+    .screen.active{opacity:1;pointer-events:auto}
+
+    /* ── Shared card ────────────────────────────────────────────── */
+    .card{background:var(--parchment);border:2px solid var(--gold);border-radius:1rem;padding:2.5rem 2rem;max-width:500px;width:92%;box-shadow:0 4px 24px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.5);text-align:center;overflow-y:auto;max-height:92vh}
+
+    /* ── Title Screen ──────────────────────────────────────────── */
+    #title-screen{background:radial-gradient(ellipse at center,rgba(250,243,224,0.96),rgba(240,228,200,0.98))}
+    .logo{font-family:'Cinzel',serif;font-size:3.2rem;color:var(--ink);letter-spacing:0.1em;margin-bottom:0.2rem;line-height:1.1}
+    .tagline{font-style:italic;color:var(--ink-light);font-size:1.15rem;margin-bottom:2.5rem}
+
+    .title-actions{display:flex;flex-direction:column;gap:0.8rem;width:100%}
+    .primary-btn{width:100%;padding:1rem;font-family:'Cinzel',serif;font-size:1.15rem;font-weight:600;letter-spacing:0.1em;border:none;border-radius:0.6rem;background:linear-gradient(135deg,var(--gold),#b8922e);color:#fff;cursor:pointer;box-shadow:0 4px 16px rgba(201,168,76,0.4);transition:all 0.3s}
+    .primary-btn:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(201,168,76,0.5)}
+    .secondary-btn{width:100%;padding:0.8rem;font-family:'Cinzel',serif;font-size:0.95rem;font-weight:600;letter-spacing:0.08em;border:2px solid var(--gold);border-radius:0.6rem;background:transparent;color:var(--gold);cursor:pointer;transition:all 0.3s}
+    .secondary-btn:hover{background:rgba(201,168,76,0.1)}
+
+    /* ── Onboarding Steps ──────────────────────────────────────── */
+    #onboarding{background:radial-gradient(ellipse at center,rgba(250,243,224,0.96),rgba(240,228,200,0.98))}
+    .step{display:none}
+    .step.active{display:block}
+    .step-indicator{display:flex;gap:0.5rem;justify-content:center;margin-bottom:1.5rem}
+    .step-dot{width:10px;height:10px;border-radius:50%;background:var(--parch-dark);transition:background 0.3s}
+    .step-dot.active{background:var(--gold)}
+    .step-dot.done{background:var(--forest)}
+
+    .card h2{font-family:'Cinzel',serif;font-size:1.6rem;color:var(--ink);margin-bottom:0.3rem}
+    .card .hint{font-size:0.95rem;color:var(--ink-light);font-style:italic;margin-bottom:1.5rem}
+
+    .field{margin-bottom:1.5rem;text-align:left}
+    .field label{display:block;font-family:'Quicksand',sans-serif;font-weight:600;font-size:0.8rem;color:var(--ink-light);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.4rem}
+    .field input,.field select{width:100%;padding:0.7rem 1rem;font-family:'Crimson Text',serif;font-size:1.1rem;border:1.5px solid var(--gold);border-radius:0.5rem;background:rgba(255,255,255,0.6);color:var(--ink);outline:none;transition:border-color 0.3s,box-shadow 0.3s}
+    .field input:focus,.field select:focus{border-color:var(--gold-glow);box-shadow:0 0 0 3px rgba(201,168,76,0.2)}
+    .field input::placeholder{color:#b8a88a}
+
+    .theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-top:0.3rem}
+    .theme-btn{padding:0.65rem 0.4rem;font-family:'Quicksand',sans-serif;font-weight:600;font-size:0.85rem;border:2px solid var(--parch-dark);border-radius:0.6rem;background:rgba(255,255,255,0.5);color:var(--ink-light);cursor:pointer;transition:all 0.25s;text-align:center;line-height:1.3}
+    .theme-btn:hover{border-color:var(--gold);background:rgba(201,168,76,0.1)}
+    .theme-btn.selected{border-color:var(--gold);background:rgba(201,168,76,0.2);color:var(--ink);box-shadow:0 0 0 2px rgba(201,168,76,0.3)}
+    .theme-icon{font-size:1.3rem;display:block;margin-bottom:0.15rem}
+
+    .btn-row{display:flex;gap:0.8rem;margin-top:1.5rem}
+    .btn-row .primary-btn,.btn-row .secondary-btn{flex:1}
+
+    /* Voice clone recorder */
+    .clone-area{margin:1.5rem 0;display:flex;flex-direction:column;align-items:center;gap:1rem}
+    .clone-btn{width:100px;height:100px;border-radius:50%;border:3px solid var(--gold);background:rgba(201,168,76,0.08);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.3rem;transition:all 0.3s;position:relative}
+    .clone-btn:hover{background:rgba(201,168,76,0.15);transform:scale(1.05)}
+    .clone-btn.recording{border-color:var(--ruby);background:rgba(168,50,50,0.1);animation:rec-pulse 1.5s ease-in-out infinite}
+    .clone-btn svg{width:32px;height:32px;color:var(--gold);transition:color 0.3s}
+    .clone-btn.recording svg{color:var(--ruby)}
+    @keyframes rec-pulse{0%,100%{box-shadow:0 0 0 0 rgba(168,50,50,0.3)}50%{box-shadow:0 0 0 16px rgba(168,50,50,0)}}
+    .clone-timer{font-family:'Quicksand',sans-serif;font-size:1.5rem;font-weight:700;color:var(--ink);min-height:2rem}
+    .clone-status{font-family:'Quicksand',sans-serif;font-size:0.85rem;color:var(--ink-light)}
+    .clone-prompt{font-family:'Crimson Text',serif;font-size:1.05rem;color:var(--ink);background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.3);border-radius:0.5rem;padding:1rem;line-height:1.6;text-align:left}
+
+    /* ── Loading ────────────────────────────────────────────────── */
+    #loading{background:radial-gradient(ellipse at center,#2c1810,#1a0f0a)}
+    .loading-text{font-family:'Cinzel',serif;font-size:1.5rem;color:var(--gold);letter-spacing:0.12em;animation:pulse-g 2s ease-in-out infinite}
+    @keyframes pulse-g{0%,100%{opacity:0.6}50%{opacity:1}}
+    .dots{display:flex;gap:0.5rem;margin-top:1rem}
+    .dots span{width:10px;height:10px;border-radius:50%;background:var(--gold);animation:dot-b 1.4s ease-in-out infinite}
+    .dots span:nth-child(2){animation-delay:0.2s}
+    .dots span:nth-child(3){animation-delay:0.4s}
+    @keyframes dot-b{0%,80%,100%{opacity:0.3;transform:scale(0.8)}40%{opacity:1;transform:scale(1.2)}}
+
+    /* ── Storybook ─────────────────────────────────────────────── */
+    #storybook{background:radial-gradient(ellipse at center,var(--mood-bg),#0d0705);transition:background 2s ease}
+
+    .book{width:94%;max-width:900px;height:88vh;max-height:740px;background:var(--parchment);border-radius:0.4rem 1.4rem 1.4rem 0.4rem;box-shadow:-6px 0 12px var(--page-shadow),6px 0 20px rgba(0,0,0,0.4),0 0 60px rgba(201,168,76,0.08);display:flex;flex-direction:column;overflow:hidden;position:relative}
+    .book::before{content:'';position:absolute;left:0;top:0;bottom:0;width:22px;background:linear-gradient(90deg,#8b6914,var(--gold) 40%,#d4b04a 60%,var(--gold) 80%,#8b6914);border-radius:0.4rem 0 0 0.4rem;box-shadow:inset -2px 0 4px rgba(0,0,0,0.2);z-index:3}
+    .book::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0,transparent 28px,rgba(201,168,76,0.03) 28px,rgba(201,168,76,0.03) 29px);pointer-events:none;border-radius:0.4rem 1.4rem 1.4rem 0.4rem}
+
+    .book-hdr{padding:1.2rem 2rem 0.6rem 2.8rem;border-bottom:1px solid rgba(201,168,76,0.25);display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2}
+    .beat-lbl{font-family:'Quicksand',sans-serif;font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.15em;color:var(--gold)}
+    .chapter-dots{display:flex;gap:4px;align-items:center}
+    .ch-dot{width:6px;height:6px;border-radius:50%;background:var(--parch-dark);transition:all 0.3s}
+    .ch-dot.current{background:var(--gold);width:8px;height:8px}
+    .ch-dot.done{background:var(--forest)}
+    .mood-lbl{font-family:'Quicksand',sans-serif;font-size:0.68rem;font-weight:500;color:var(--ink-light);opacity:0.5;text-transform:uppercase;letter-spacing:0.1em}
+
+    .book-body{flex:1;overflow-y:auto;padding:1.4rem 2.2rem 1.4rem 2.8rem;position:relative;z-index:2;scroll-behavior:smooth}
+    .book-body::-webkit-scrollbar{width:5px}
+    .book-body::-webkit-scrollbar-track{background:transparent}
+    .book-body::-webkit-scrollbar-thumb{background:rgba(201,168,76,0.25);border-radius:3px}
+
+    .story-text{font-size:1.2rem;line-height:1.75;color:var(--ink)}
+    .story-text p{margin-bottom:0.9rem;text-indent:1.5em}
+    .story-text p:first-child{text-indent:0}
+    .story-text p:first-child::first-letter{font-family:'Cinzel',serif;font-size:2.8rem;float:left;line-height:1;margin:0.05em 0.12em 0 0;color:var(--gold);font-weight:700}
+
+    .dialogue{font-style:italic;position:relative;padding-left:1rem;border-left:3px solid var(--gold);margin:0.7rem 0;text-indent:0 !important}
+    .dialogue .spk{font-style:normal;font-weight:700;color:var(--ruby);font-variant:small-caps}
+
+    .word{opacity:0;transition:opacity 0.12s ease}
+    .word.rev{opacity:1}
+
+    .book-ftr{padding:0.8rem 2.2rem 1.2rem 2.8rem;border-top:1px solid rgba(201,168,76,0.25);display:flex;align-items:center;gap:0.8rem;position:relative;z-index:2;flex-wrap:wrap}
+    .prompt-txt{flex:1;font-family:'Cinzel',serif;font-size:0.95rem;color:var(--gold);font-weight:600;letter-spacing:0.04em;opacity:0;transition:opacity 0.5s;min-width:150px}
+    .prompt-txt.vis{opacity:1}
+
+    .mic-btn{width:58px;height:58px;border-radius:50%;border:3px solid var(--gold);background:rgba(201,168,76,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.3s;flex-shrink:0;opacity:0;pointer-events:none}
+    .mic-btn.vis{opacity:1;pointer-events:auto}
+    .mic-btn:hover{background:rgba(201,168,76,0.18);transform:scale(1.05)}
+    .mic-btn.rec{border-color:var(--ruby);background:rgba(168,50,50,0.12);animation:rec-pulse 1.5s ease-in-out infinite}
+    .mic-btn.rec svg{color:var(--ruby)}
+    .mic-btn svg{width:26px;height:26px;color:var(--gold);transition:color 0.3s}
+
+    .txt-row{display:none;flex:1;gap:0.5rem;min-width:200px}
+    .txt-row.vis{display:flex}
+    .txt-in{flex:1;padding:0.55rem 0.8rem;font-family:'Crimson Text',serif;font-size:1.05rem;border:1.5px solid var(--gold);border-radius:0.5rem;background:rgba(255,255,255,0.5);color:var(--ink);outline:none}
+    .txt-in:focus{box-shadow:0 0 0 3px rgba(201,168,76,0.2)}
+    .send-btn{padding:0.55rem 1rem;font-family:'Quicksand',sans-serif;font-weight:600;font-size:0.8rem;border:2px solid var(--gold);border-radius:0.5rem;background:rgba(201,168,76,0.12);color:var(--gold);cursor:pointer;transition:all 0.2s}
+    .send-btn:hover{background:rgba(201,168,76,0.25)}
+
+    .input-tog{font-family:'Quicksand',sans-serif;font-size:0.68rem;color:var(--ink-light);opacity:0.4;cursor:pointer;border:none;background:none;text-decoration:underline;transition:opacity 0.2s;flex-basis:100%;text-align:right}
+    .input-tog:hover{opacity:0.7}
+
+    /* Parent controls */
+    .parent-bar{position:absolute;top:0.8rem;right:1rem;z-index:5;display:flex;gap:0.5rem}
+    .p-btn{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(201,168,76,0.3);background:rgba(250,243,224,0.8);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+    .p-btn:hover{border-color:var(--gold);background:var(--parchment)}
+    .p-btn svg{width:16px;height:16px;color:var(--ink-light)}
+
+    /* Processing overlay */
+    .proc{position:absolute;inset:0;background:rgba(250,243,224,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;z-index:10;opacity:0;pointer-events:none;transition:opacity 0.4s;border-radius:0.4rem 1.4rem 1.4rem 0.4rem}
+    .proc.vis{opacity:1;pointer-events:auto}
+    .proc-txt{font-family:'Cinzel',serif;font-size:1rem;color:var(--gold);letter-spacing:0.08em}
+
+    /* ── Ending ─────────────────────────────────────────────────── */
+    #ending{background:radial-gradient(ellipse at center,#2c1810,#1a0f0a)}
+    .ending-card h2{font-family:'Cinzel',serif;font-size:2rem;color:var(--gold);margin-bottom:0.3rem}
+    .ending-title{font-style:italic;font-size:1.2rem;color:var(--ink-light);margin-bottom:1.2rem}
+    .ending-summary{font-size:1.1rem;line-height:1.7;color:var(--ink);margin-bottom:1.8rem}
+    .ending-actions{display:flex;flex-direction:column;gap:0.6rem}
+
+    /* ── Library ────────────────────────────────────────────────── */
+    #library{background:radial-gradient(ellipse at center,rgba(250,243,224,0.96),rgba(240,228,200,0.98))}
+    .lib-list{list-style:none;margin:1.2rem 0;text-align:left;max-height:50vh;overflow-y:auto}
+    .lib-item{padding:0.8rem 1rem;border:1.5px solid var(--parch-dark);border-radius:0.5rem;margin-bottom:0.5rem;cursor:pointer;transition:all 0.2s;display:flex;justify-content:space-between;align-items:center}
+    .lib-item:hover{border-color:var(--gold);background:rgba(201,168,76,0.08)}
+    .lib-title{font-family:'Cinzel',serif;font-size:0.95rem;color:var(--ink)}
+    .lib-meta{font-family:'Quicksand',sans-serif;font-size:0.7rem;color:var(--ink-light)}
+    .lib-del{width:24px;height:24px;border:none;background:none;cursor:pointer;color:var(--ink-light);opacity:0.4;transition:opacity 0.2s;font-size:1.1rem}
+    .lib-del:hover{opacity:1;color:var(--ruby)}
+    .empty-lib{font-style:italic;color:var(--ink-light);padding:2rem 0}
+
+    /* ── Responsive ────────────────────────────────────────────── */
+    @media(max-width:600px){
+      .card{padding:1.8rem 1.2rem}
+      .logo{font-size:2.4rem}
+      .book{height:92vh;border-radius:0}
+      .book::before{width:12px}
+      .book-body{padding:1rem 1.2rem 1rem 1.6rem}
+      .book-hdr{padding:0.8rem 1.2rem 0.4rem 1.6rem}
+      .book-ftr{padding:0.6rem 1.2rem 0.8rem 1.6rem}
+      .story-text{font-size:1.05rem}
+      .mic-btn{width:48px;height:48px}
+      .theme-grid{gap:0.4rem}
+      .theme-btn{font-size:0.78rem;padding:0.5rem 0.3rem}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ TITLE SCREEN ═══ -->
+<div id="title-screen" class="screen active">
+  <div class="card">
+    <h1 class="logo">Spellbound</h1>
+    <p class="tagline">Every story is yours to tell</p>
+    <div class="title-actions">
+      <button class="primary-btn" id="newStoryBtn">New Story</button>
+      <button class="secondary-btn" id="libraryBtn">My Adventures <span id="libCount"></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ONBOARDING ═══ -->
+<div id="onboarding" class="screen">
+  <div class="card">
+    <div class="step-indicator" id="stepIndicator">
+      <div class="step-dot active" data-step="0"></div>
+      <div class="step-dot" data-step="1"></div>
+      <div class="step-dot" data-step="2"></div>
+    </div>
+
+    <!-- Step 0: Name + Age -->
+    <div class="step active" data-step="0">
+      <h2>Who is our hero?</h2>
+      <p class="hint">Every great story needs a great name</p>
+      <div class="field">
+        <label>Hero's Name</label>
+        <input type="text" id="inName" placeholder="What shall we call our hero?" maxlength="30" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Age</label>
+        <select id="inAge">
+          <option value="" disabled selected>How old is our hero?</option>
+          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+          <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+          <option value="10">10</option><option value="11">11</option>
+          <option value="12">12</option><option value="13">13</option>
+        </select>
+      </div>
+      <button class="primary-btn" id="step0Next" disabled>Next</button>
+    </div>
+
+    <!-- Step 1: Theme -->
+    <div class="step" data-step="1">
+      <h2>Choose your world</h2>
+      <p class="hint">Where does the adventure begin?</p>
+      <div class="field">
+        <div class="theme-grid" id="themeGrid">
+          <button class="theme-btn" data-theme="enchanted forest full of talking animals and ancient tree spirits"><span class="theme-icon" aria-hidden="true"></span>Magic Forest</button>
+          <button class="theme-btn" data-theme="abandoned space station drifting near a mysterious nebula with strange signals"><span class="theme-icon" aria-hidden="true"></span>Haunted Station</button>
+          <button class="theme-btn" data-theme="pirate seas with legendary treasure maps and sea monsters"><span class="theme-icon" aria-hidden="true"></span>Pirate Seas</button>
+          <button class="theme-btn" data-theme="underwater kingdom with coral castles, merfolk, and ancient ocean secrets"><span class="theme-icon" aria-hidden="true"></span>Ocean Kingdom</button>
+          <button class="theme-btn" data-theme="dragon realm where dragons and humans have an uneasy alliance"><span class="theme-icon" aria-hidden="true"></span>Dragon Realm</button>
+          <button class="theme-btn" data-theme="time-traveling detective solving mysteries across different historical eras"><span class="theme-icon" aria-hidden="true"></span>Time Detective</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="step1Back">Back</button>
+        <button class="primary-btn" id="step1Next" disabled>Next</button>
+      </div>
+    </div>
+
+    <!-- Step 2: Voice Clone -->
+    <div class="step" data-step="2">
+      <h2>Give your hero a voice</h2>
+      <p class="hint">Record yourself so your hero sounds like YOU</p>
+      <div class="clone-area">
+        <div class="clone-prompt">
+          Read this aloud: "I am a brave adventurer, ready for anything! Whether it is dragons or mysteries or something really, really silly, I am not afraid. Let the story begin!"
+        </div>
+        <div class="clone-timer" id="cloneTimer"></div>
+        <button class="clone-btn" id="cloneBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="1" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <p class="clone-status" id="cloneStatus">Tap to start recording</p>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="step2Back">Back</button>
+        <button class="secondary-btn" id="skipClone">Skip</button>
+        <button class="primary-btn" id="beginBtn" disabled>Begin!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LOADING ═══ -->
+<div id="loading" class="screen">
+  <p class="loading-text" id="loadingText">Opening your story...</p>
+  <div class="dots"><span></span><span></span><span></span></div>
+</div>
+
+<!-- ═══ STORYBOOK ═══ -->
+<div id="storybook" class="screen">
+  <div class="book">
+    <div class="parent-bar">
+      <button class="p-btn" id="volBtn" title="Mute/Unmute">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </button>
+      <button class="p-btn" id="endBtn" title="End Story">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="book-hdr">
+      <span class="beat-lbl" id="beatLbl">Chapter 1</span>
+      <div class="chapter-dots" id="chapterDots"></div>
+      <span class="mood-lbl" id="moodLbl"></span>
+    </div>
+
+    <div class="book-body" id="bookBody">
+      <div class="story-text" id="storyText"></div>
+    </div>
+
+    <div class="book-ftr">
+      <p class="prompt-txt" id="promptTxt"></p>
+      <div class="txt-row" id="txtRow">
+        <input type="text" class="txt-in" id="txtIn" placeholder="Type what you do..." autocomplete="off" />
+        <button class="send-btn" id="sendBtn">Go</button>
+      </div>
+      <button class="mic-btn" id="micBtn" title="Hold to speak">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="1" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <button class="input-tog" id="inputTog">type instead</button>
+    </div>
+
+    <div class="proc" id="proc">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <p class="proc-txt" id="procTxt">Turning the page...</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ENDING ═══ -->
+<div id="ending" class="screen">
+  <div class="card ending-card">
+    <h2>The End</h2>
+    <p class="ending-title" id="endTitle"></p>
+    <div class="ending-summary" id="endSummary"></div>
+    <div class="ending-actions">
+      <button class="primary-btn" id="restartBtn">New Story</button>
+      <button class="secondary-btn" id="homeBtn">Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LIBRARY ═══ -->
+<div id="library" class="screen">
+  <div class="card">
+    <h2>My Adventures</h2>
+    <p class="hint">Stories you have lived</p>
+    <ul class="lib-list" id="libList"></ul>
+    <button class="secondary-btn" id="libBack">Back</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+const S = {
+  heroName: '', age: 0, theme: '', beatNumber: 0,
+  history: [],          // [{beat, response}, ...]
+  heroVoiceId: null,    // cloned voice ID
+  voiceMap: {},         // character name -> voiceId
+  isRecording: false, mediaRecorder: null, audioChunks: [],
+  currentAudio: null, sfxAudio: null,
+  useText: false, muted: false,
+};
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const screens = {};
+$$('.screen').forEach(el => screens[el.id.replace('-','_')] = el);
+
+function show(name) {
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(name);
+  if (el) el.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TITLE SCREEN
+// ═══════════════════════════════════════════════════════════════════
+function updateLibCount() {
+  const adventures = JSON.parse(localStorage.getItem('spellbound_adventures') || '[]');
+  const c = $('#libCount');
+  c.textContent = adventures.length > 0 ? `(${adventures.length})` : '';
+}
+updateLibCount();
+
+$('#newStoryBtn').onclick = () => { resetOnboarding(); show('onboarding'); };
+$('#libraryBtn').onclick = () => { renderLibrary(); show('library'); };
+
+// ═══════════════════════════════════════════════════════════════════
+// ONBOARDING
+// ═══════════════════════════════════════════════════════════════════
+let onboardStep = 0;
+let selectedTheme = '';
+
+function resetOnboarding() {
+  onboardStep = 0;
+  selectedTheme = '';
+  $('#inName').value = '';
+  $('#inAge').value = '';
+  $$('.theme-btn').forEach(b => b.classList.remove('selected'));
+  $('#step0Next').disabled = true;
+  $('#step1Next').disabled = true;
+  $('#beginBtn').disabled = true;
+  $('#cloneStatus').textContent = 'Tap to start recording';
+  $('#cloneTimer').textContent = '';
+  S.heroVoiceId = null;
+  showStep(0);
+}
+
+function showStep(n) {
+  onboardStep = n;
+  $$('.step').forEach(s => s.classList.remove('active'));
+  $$('.step')[n].classList.add('active');
+  $$('.step-dot').forEach((d, i) => {
+    d.classList.toggle('active', i === n);
+    d.classList.toggle('done', i < n);
+  });
+}
+
+// Step 0: Name + Age
+$('#inName').oninput = () => { $('#step0Next').disabled = !($('#inName').value.trim() && $('#inAge').value); };
+$('#inAge').onchange = () => { $('#step0Next').disabled = !($('#inName').value.trim() && $('#inAge').value); };
+$('#step0Next').onclick = () => showStep(1);
+
+// Step 1: Theme
+$('#themeGrid').onclick = e => {
+  const btn = e.target.closest('.theme-btn');
+  if (!btn) return;
+  $$('.theme-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedTheme = btn.dataset.theme;
+  $('#step1Next').disabled = false;
+};
+$('#step1Back').onclick = () => showStep(0);
+$('#step1Next').onclick = () => showStep(2);
+
+// Step 2: Voice Clone
+let cloneRecorder = null, cloneChunks = [], cloneInterval = null, cloneSeconds = 0;
+
+$('#step2Back').onclick = () => showStep(1);
+$('#skipClone').onclick = () => startAdventure();
+$('#beginBtn').onclick = () => startAdventure();
+
+$('#cloneBtn').onclick = async () => {
+  if (cloneRecorder && cloneRecorder.state === 'recording') {
+    // Stop recording
+    cloneRecorder.stop();
+    return;
+  }
+  // Start recording
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    cloneChunks = [];
+    cloneSeconds = 0;
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+    cloneRecorder = new MediaRecorder(stream, { mimeType: mime });
+    cloneRecorder.ondataavailable = e => { if (e.data.size > 0) cloneChunks.push(e.data); };
+    cloneRecorder.onstop = async () => {
+      clearInterval(cloneInterval);
+      stream.getTracks().forEach(t => t.stop());
+      $('#cloneBtn').classList.remove('recording');
+      $('#cloneStatus').textContent = 'Cloning your voice...';
+      $('#cloneTimer').textContent = '';
+
+      const blob = new Blob(cloneChunks, { type: cloneRecorder.mimeType });
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const b64 = reader.result.split(',')[1];
+        try {
+          const r = await fetch('/api/voice-clone', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audio: b64, mimeType: cloneRecorder.mimeType, heroName: $('#inName').value.trim() }),
+          });
+          const d = await r.json();
+          if (d.voiceId) {
+            S.heroVoiceId = d.voiceId;
+            $('#cloneStatus').textContent = 'Voice cloned! Your hero will sound like you.';
+            $('#beginBtn').disabled = false;
+          } else {
+            $('#cloneStatus').textContent = 'Cloning had an issue. You can skip or try again.';
+          }
+        } catch (err) {
+          console.error('Clone error:', err);
+          $('#cloneStatus').textContent = 'Cloning failed. You can skip or try again.';
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+    cloneRecorder.start(200);
+    $('#cloneBtn').classList.add('recording');
+    $('#cloneStatus').textContent = 'Recording... read the text above. Tap again to stop.';
+    cloneInterval = setInterval(() => {
+      cloneSeconds++;
+      $('#cloneTimer').textContent = `${cloneSeconds}s`;
+      if (cloneSeconds >= 30) { cloneRecorder.stop(); }
+    }, 1000);
+  } catch (err) {
+    console.error('Mic error:', err);
+    $('#cloneStatus').textContent = 'Microphone access denied. You can skip this step.';
+  }
+};
+
+async function startAdventure() {
+  S.heroName = $('#inName').value.trim();
+  S.age = parseInt($('#inAge').value);
+  S.theme = selectedTheme;
+  S.beatNumber = 1;
+  S.history = [];
+  S.voiceMap = {};
+
+  show('loading');
+  try {
+    const beat = await genBeat(null);
+    show('storybook');
+    await displayBeat(beat);
+  } catch (err) {
+    console.error('Start error:', err);
+    alert('Something went wrong. Check your API keys and try again.');
+    show('onboarding');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STORY ENGINE
+// ═══════════════════════════════════════════════════════════════════
+async function genBeat(heroAction) {
+  const r = await fetch('/api/story', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ heroName: S.heroName, age: S.age, theme: S.theme, history: S.history, heroAction, beatNumber: S.beatNumber }),
+  });
+  if (!r.ok) throw new Error('Story gen failed');
+  return r.json();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DISPLAY BEAT
+// ═══════════════════════════════════════════════════════════════════
+async function displayBeat(beat) {
+  // Update mood
+  document.body.className = '';
+  if (beat.mood) document.body.classList.add(`mood-${beat.mood}`);
+
+  // Header
+  $('#beatLbl').textContent = `Chapter ${beat.beat_number || S.beatNumber}`;
+  $('#moodLbl').textContent = beat.mood || '';
+
+  // Chapter dots
+  updateChapterDots(beat.beat_number || S.beatNumber);
+
+  // Design voices for new characters (async, don't block display)
+  if (beat.new_characters && Object.keys(beat.new_characters).length > 0) {
+    for (const [name, desc] of Object.entries(beat.new_characters)) {
+      if (!S.voiceMap[name]) {
+        designVoice(name, desc); // fire and forget, will be ready by TTS time
+      }
+    }
+  }
+
+  // Parse narrative
+  const narrative = beat.narrative || '';
+  const lines = narrative.split('\n').filter(l => l.trim());
+  const storyText = $('#storyText');
+  storyText.innerHTML = '';
+  const paragraphs = [];
+
+  for (const line of lines) {
+    const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
+    if (dm) {
+      const [, speaker, text] = dm;
+      const p = document.createElement('p');
+      p.className = 'dialogue';
+      const words = text.split(/\s+/).map(w => `<span class="word">${w}</span>`).join(' ');
+      p.innerHTML = `<span class="spk">${speaker}:</span> ${words}`;
+      storyText.appendChild(p);
+      paragraphs.push({ el: p, speaker, text });
+    } else if (line.trim()) {
+      const p = document.createElement('p');
+      const words = line.trim().split(/\s+/).map(w => `<span class="word">${w}</span>`).join(' ');
+      p.innerHTML = words;
+      storyText.appendChild(p);
+      paragraphs.push({ el: p, speaker: null, text: line.trim() });
+    }
+  }
+
+  // SFX in background
+  if (beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(() => {});
+
+  // TTS + word reveal per paragraph
+  for (const para of paragraphs) {
+    let voiceId;
+    if (para.speaker) {
+      // Wait briefly for voice design to complete if it was just fired
+      voiceId = S.voiceMap[para.speaker];
+      if (!voiceId) {
+        await sleep(1500); // give voice design a moment
+        voiceId = S.voiceMap[para.speaker];
+      }
+    }
+    // If hero dialogue and we have a cloned voice
+    if (para.speaker && para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) {
+      voiceId = S.heroVoiceId;
+    }
+
+    const wordEls = para.el.querySelectorAll('.word');
+    try {
+      const audioData = await getTTS(para.text, voiceId);
+      if (S.muted) {
+        wordEls.forEach(w => w.classList.add('rev'));
+        continue;
+      }
+      const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
+      S.currentAudio = audio;
+      const dur = await audioDur(audio);
+      const interval = (dur * 1000) / wordEls.length;
+
+      await new Promise(resolve => {
+        let idx = 0;
+        audio.play().catch(() => { wordEls.forEach(w => w.classList.add('rev')); resolve(); return; });
+        const t = setInterval(() => {
+          if (idx < wordEls.length) { wordEls[idx].classList.add('rev'); $('#bookBody').scrollTop = $('#bookBody').scrollHeight; idx++; }
+          if (idx >= wordEls.length) clearInterval(t);
+        }, interval);
+        audio.onended = () => { clearInterval(t); wordEls.forEach(w => w.classList.add('rev')); resolve(); };
+        audio.onerror = () => { clearInterval(t); wordEls.forEach(w => w.classList.add('rev')); resolve(); };
+      });
+    } catch {
+      wordEls.forEach(w => w.classList.add('rev'));
+    }
+  }
+
+  // Check ending
+  if (beat.is_ending || (beat.narrative && beat.narrative.includes('[THE END]'))) {
+    S.history.push({ beat, response: null });
+    saveAdventure(beat);
+    setTimeout(() => showEnding(beat), 1200);
+    return;
+  }
+
+  // Show input controls
+  $('#promptTxt').textContent = beat.prompt_to_hero || 'What do you do?';
+  $('#promptTxt').classList.add('vis');
+  if (S.useText) { $('#txtRow').classList.add('vis'); $('#micBtn').classList.remove('vis'); }
+  else { $('#micBtn').classList.add('vis'); $('#txtRow').classList.remove('vis'); }
+
+  S.history.push({ beat, response: null });
+  S.beatNumber = (beat.beat_number || S.beatNumber) + 1;
+}
+
+function updateChapterDots(current) {
+  const container = $('#chapterDots');
+  container.innerHTML = '';
+  const total = Math.max(current, 15);
+  for (let i = 1; i <= Math.min(total, 20); i++) {
+    const dot = document.createElement('div');
+    dot.className = 'ch-dot';
+    if (i < current) dot.classList.add('done');
+    if (i === current) dot.classList.add('current');
+    container.appendChild(dot);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// VOICE DESIGN (async per character)
+// ═══════════════════════════════════════════════════════════════════
+async function designVoice(name, description) {
+  try {
+    const r = await fetch('/api/voice-design', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ characterName: name, description }),
+    });
+    const d = await r.json();
+    if (d.voiceId) S.voiceMap[name] = d.voiceId;
+  } catch (err) {
+    console.warn('Voice design failed for', name, err);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// AUDIO HELPERS
+// ═══════════════════════════════════════════════════════════════════
+async function getTTS(text, voiceId) {
+  const r = await fetch('/api/tts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, voiceId }),
+  });
+  if (!r.ok) throw new Error('TTS failed');
+  return (await r.json()).audio;
+}
+
+async function playSFX(prompt) {
+  const r = await fetch('/api/sfx', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, duration: 10 }),
+  });
+  if (!r.ok) return;
+  const d = await r.json();
+  if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
+  const a = new Audio(`data:audio/mpeg;base64,${d.audio}`);
+  a.volume = 0.2;
+  S.sfxAudio = a;
+  if (!S.muted) a.play().catch(() => {});
+}
+
+function audioDur(audio) {
+  return new Promise(r => {
+    if (audio.duration && !isNaN(audio.duration)) { r(audio.duration); return; }
+    audio.onloadedmetadata = () => r(audio.duration);
+    audio.onerror = () => r(3);
+    audio.load();
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// VOICE INPUT (MIC)
+// ═══════════════════════════════════════════════════════════════════
+const micBtn = $('#micBtn');
+micBtn.onmousedown = startRec;
+micBtn.ontouchstart = e => { e.preventDefault(); startRec(); };
+micBtn.onmouseup = stopRec;
+micBtn.ontouchend = e => { e.preventDefault(); stopRec(); };
+micBtn.onmouseleave = () => { if (S.isRecording) stopRec(); };
+
+async function startRec() {
+  if (S.isRecording) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    S.audioChunks = [];
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+    S.mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+    S.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) S.audioChunks.push(e.data); };
+    S.mediaRecorder.start(100);
+    S.isRecording = true;
+    micBtn.classList.add('rec');
+  } catch {
+    S.useText = true;
+    $('#txtRow').classList.add('vis');
+    micBtn.classList.remove('vis');
+    $('#inputTog').textContent = 'use microphone';
+  }
+}
+
+async function stopRec() {
+  if (!S.isRecording || !S.mediaRecorder) return;
+  S.isRecording = false;
+  micBtn.classList.remove('rec');
+  return new Promise(resolve => {
+    S.mediaRecorder.onstop = async () => {
+      const blob = new Blob(S.audioChunks, { type: S.mediaRecorder.mimeType });
+      S.mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        await handleResponse(reader.result.split(',')[1], S.mediaRecorder.mimeType);
+        resolve();
+      };
+      reader.readAsDataURL(blob);
+    };
+    S.mediaRecorder.stop();
+  });
+}
+
+async function handleResponse(audioB64, mimeType) {
+  hideInputs();
+  showProc('Listening...');
+
+  let heroText = '';
+  if (audioB64) {
+    try {
+      const r = await fetch('/api/stt', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: audioB64, mimeType }),
+      });
+      heroText = (await r.json()).text || '';
+    } catch { heroText = 'looks around curiously'; }
+  }
+  if (!heroText.trim()) heroText = 'looks around curiously';
+  await continueStory(heroText);
+}
+
+// Text input
+$('#sendBtn').onclick = handleTextSend;
+$('#txtIn').onkeydown = e => { if (e.key === 'Enter') handleTextSend(); };
+async function handleTextSend() {
+  const t = $('#txtIn').value.trim();
+  if (!t) return;
+  $('#txtIn').value = '';
+  hideInputs();
+  await continueStory(t);
+}
+
+// Toggle
+$('#inputTog').onclick = () => {
+  S.useText = !S.useText;
+  if (S.useText) { $('#txtRow').classList.add('vis'); micBtn.classList.remove('vis'); $('#inputTog').textContent = 'use microphone'; }
+  else { $('#txtRow').classList.remove('vis'); micBtn.classList.add('vis'); $('#inputTog').textContent = 'type instead'; }
+};
+
+function hideInputs() {
+  micBtn.classList.remove('vis');
+  $('#txtRow').classList.remove('vis');
+  $('#promptTxt').classList.remove('vis');
+}
+
+function showProc(txt) { $('#procTxt').textContent = txt; $('#proc').classList.add('vis'); }
+function hideProc() { $('#proc').classList.remove('vis'); }
+
+async function continueStory(heroText) {
+  if (S.history.length > 0) S.history[S.history.length - 1].response = heroText;
+  showProc('Turning the page...');
+  try {
+    const beat = await genBeat(heroText);
+    hideProc();
+    await sleep(300);
+    $('#storyText').innerHTML = '';
+    $('#bookBody').scrollTop = 0;
+    await displayBeat(beat);
+  } catch (err) {
+    console.error(err);
+    $('#procTxt').textContent = 'Something went wrong...';
+    setTimeout(() => {
+      hideProc();
+      if (S.useText) $('#txtRow').classList.add('vis'); else micBtn.classList.add('vis');
+      $('#promptTxt').classList.add('vis');
+    }, 2000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PARENT CONTROLS
+// ═══════════════════════════════════════════════════════════════════
+$('#volBtn').onclick = () => {
+  S.muted = !S.muted;
+  if (S.muted) {
+    if (S.currentAudio) S.currentAudio.pause();
+    if (S.sfxAudio) S.sfxAudio.pause();
+  }
+  $('#volBtn').style.opacity = S.muted ? '0.4' : '1';
+};
+
+$('#endBtn').onclick = () => {
+  if (confirm('End the story here?')) {
+    if (S.currentAudio) { S.currentAudio.pause(); S.currentAudio = null; }
+    if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
+    const lastBeat = S.history.length > 0 ? S.history[S.history.length - 1].beat : null;
+    if (lastBeat) saveAdventure(lastBeat);
+    show('title-screen');
+    document.body.className = '';
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// ENDING
+// ═══════════════════════════════════════════════════════════════════
+function showEnding(finalBeat) {
+  const title = finalBeat.adventure_title || `The Day ${S.heroName} Went on an Adventure`;
+  $('#endTitle').textContent = title;
+  const narrative = finalBeat.narrative || '';
+  const afterEnd = narrative.split('[THE END]')[1] || '';
+  $('#endSummary').textContent = afterEnd.trim() || 'And so the adventure came to a close, with memories that would last forever.';
+  if (S.currentAudio) { S.currentAudio.pause(); S.currentAudio = null; }
+  if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
+  document.body.className = '';
+  show('ending');
+}
+
+$('#restartBtn').onclick = () => { resetOnboarding(); show('onboarding'); };
+$('#homeBtn').onclick = () => { document.body.className = ''; show('title-screen'); updateLibCount(); };
+
+// ═══════════════════════════════════════════════════════════════════
+// SAVED ADVENTURES
+// ═══════════════════════════════════════════════════════════════════
+function saveAdventure(finalBeat) {
+  const adventures = JSON.parse(localStorage.getItem('spellbound_adventures') || '[]');
+  const title = finalBeat.adventure_title || `${S.heroName}'s Adventure`;
+  adventures.unshift({
+    id: Date.now(),
+    title,
+    heroName: S.heroName,
+    age: S.age,
+    theme: S.theme,
+    beats: S.history.length,
+    date: new Date().toLocaleDateString(),
+    history: S.history,
+  });
+  // Keep max 20
+  if (adventures.length > 20) adventures.length = 20;
+  localStorage.setItem('spellbound_adventures', JSON.stringify(adventures));
+  updateLibCount();
+}
+
+function renderLibrary() {
+  const adventures = JSON.parse(localStorage.getItem('spellbound_adventures') || '[]');
+  const list = $('#libList');
+  if (adventures.length === 0) {
+    list.innerHTML = '<li class="empty-lib">No adventures yet. Start your first story!</li>';
+    return;
+  }
+  list.innerHTML = adventures.map((a, i) => `
+    <li class="lib-item" data-idx="${i}">
+      <div>
+        <div class="lib-title">${a.title}</div>
+        <div class="lib-meta">${a.heroName} | ${a.beats} chapters | ${a.date}</div>
+      </div>
+      <button class="lib-del" data-idx="${i}" title="Delete">&times;</button>
+    </li>
+  `).join('');
+
+  list.querySelectorAll('.lib-del').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.idx);
+      adventures.splice(idx, 1);
+      localStorage.setItem('spellbound_adventures', JSON.stringify(adventures));
+      renderLibrary();
+      updateLibCount();
+    };
+  });
+
+  // Clicking an adventure could replay (future feature)
+  list.querySelectorAll('.lib-item').forEach(item => {
+    item.onclick = () => {
+      const idx = parseInt(item.dataset.idx);
+      const a = adventures[idx];
+      if (a && a.history && a.history.length > 0) {
+        replayAdventure(a);
+      }
+    };
+  });
+}
+
+async function replayAdventure(adventure) {
+  show('storybook');
+  document.body.className = '';
+  S.heroName = adventure.heroName;
+  S.history = [];
+  S.voiceMap = {};
+
+  for (let i = 0; i < adventure.history.length; i++) {
+    const entry = adventure.history[i];
+    if (entry.beat) {
+      if (entry.beat.mood) {
+        document.body.className = `mood-${entry.beat.mood}`;
+      }
+      $('#beatLbl').textContent = `Chapter ${entry.beat.beat_number || i + 1}`;
+      updateChapterDots(entry.beat.beat_number || i + 1);
+      $('#moodLbl').textContent = entry.beat.mood || '';
+
+      const storyText = $('#storyText');
+      storyText.innerHTML = '';
+      const lines = (entry.beat.narrative || '').split('\n').filter(l => l.trim());
+      for (const line of lines) {
+        const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
+        const p = document.createElement('p');
+        if (dm) {
+          p.className = 'dialogue';
+          p.innerHTML = `<span class="spk">${dm[1]}:</span> ${dm[2]}`;
+        } else {
+          p.textContent = line.trim();
+        }
+        storyText.appendChild(p);
+      }
+
+      if (entry.beat.prompt_to_hero) {
+        $('#promptTxt').textContent = entry.beat.prompt_to_hero;
+        $('#promptTxt').classList.add('vis');
+      }
+
+      // Wait for user to tap to continue
+      if (i < adventure.history.length - 1) {
+        showProc(`Chapter ${entry.beat.beat_number || i + 1} of ${adventure.history.length}`);
+        await sleep(2000);
+        hideProc();
+      }
+    }
+  }
+
+  // Show ending or return
+  hideProc();
+  hideInputs();
+  $('#promptTxt').textContent = 'Adventure complete. Tap home to return.';
+  $('#promptTxt').classList.add('vis');
+}
+
+$('#libBack').onclick = () => { show('title-screen'); updateLibCount(); };
+
+// ═══════════════════════════════════════════════════════════════════
+// UTILITY
+// ═══════════════════════════════════════════════════════════════════
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>

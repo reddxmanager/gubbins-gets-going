@@ -1,0 +1,24 @@
+kind = "web"
+previewPath = "/"
+title = "Spellbound"
+version = "1.0.0"
+id = "artifacts/spellbound"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19913
+
+[services.development]
+run = "pnpm --filter @workspace/spellbound run dev"
+
+[services.production]
+run = "pnpm --filter @workspace/spellbound run start"
+
+[services.env]
+PORT = "19913"
