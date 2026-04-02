@@ -1,0 +1,36 @@
+Build a Node.js web app called "Spellbound" — a generative children's storybook where kids speak and the story adapts to whatever they say. I'm uploading the complete source code (server.js, public/index.html, package.json, .replit, .env.example). Use these files as-is. Do not rewrite them. Just set up the project, install dependencies, and get it running.
+
+Here's what the app does:
+
+**Backend (server.js):** Express server with these endpoints:
+- POST /api/story — sends conversation history to Claude API (claude-sonnet-4-20250514) to generate story beats as structured JSON
+- POST /api/tts — ElevenLabs Text-to-Speech (Flash v2.5) with character-specific voice IDs
+- POST /api/stt — ElevenLabs Scribe v2 speech-to-text for kid voice input
+- POST /api/sfx — ElevenLabs Sound Effects API for atmospheric scene audio
+- POST /api/voice-clone — ElevenLabs Instant Voice Cloning (IVC) to clone the kid's voice during onboarding
+- POST /api/voice-design — ElevenLabs Voice Design API to generate unique AI voices for each story character from text descriptions
+- GET /api/voices — returns voice config
+- Static file serving from /public
+
+**Frontend (public/index.html):** Single-page vanilla HTML/CSS/JS app with:
+- Title screen with New Story and Adventure Library
+- 3-step onboarding: name/age, theme picker, optional voice clone recorder
+- Full storybook UI with word-by-word text reveal synced to TTS audio
+- Character dialogue with distinct AI-designed voices
+- Atmospheric sound effects per scene
+- Mood-reactive ambient background lighting
+- Hold-to-talk mic button (ElevenLabs Scribe STT) with text fallback
+- Parent controls (mute, end story)
+- Saved adventures in localStorage
+
+**Setup instructions:**
+1. Use the uploaded files exactly as they are
+2. Run `npm install` to install dependencies (express, cors, dotenv)
+3. I need two secrets configured:
+   - ELEVENLABS_API_KEY
+   - ANTHROPIC_API_KEY
+4. Optional secret: VOICE_NARRATOR (an ElevenLabs voice ID for the narrator voice)
+5. The app should run on port 3000 (or whatever Replit assigns via process.env.PORT)
+6. Deploy as a web app
+
+Do not modify the source code. Do not add any frameworks or libraries. Do not restructure the project. Just set it up, install deps, configure secrets, and deploy.
