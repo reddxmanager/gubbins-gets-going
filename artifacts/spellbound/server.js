@@ -182,7 +182,8 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
     const { characterName, description } = req.body;
     if (!characterName) return res.status(400).json({ error: 'Missing characterName' });
 
-    if (voiceCache.has(characterName)) return res.json({ voiceId: voiceCache.get(characterName), cached: true });
+    const cacheKey = characterName.toLowerCase();
+    if (voiceCache.has(cacheKey)) return res.json({ voiceId: voiceCache.get(cacheKey), cached: true });
 
     // Attempt generative voice design (premium feature)
     try {
@@ -204,7 +205,7 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
           if (cr.ok) {
             const vd = await cr.json();
             if (vd.voice_id) {
-              voiceCache.set(characterName, vd.voice_id);
+              voiceCache.set(cacheKey, vd.voice_id);
               console.log(`[voice] Designed voice for ${characterName}: ${vd.voice_id}`);
               return res.json({ voiceId: vd.voice_id, method: 'designed' });
             }
@@ -217,8 +218,8 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
 
     // Fallback: smart pool assignment
     const voiceId = assignVoice(description);
-    voiceCache.set(characterName, voiceId);
-    console.log(`[voice] Assigned pool voice for ${characterName}: ${voiceId}`);
+    voiceCache.set(cacheKey, voiceId);
+    console.log(`[voice] Assigned pool voice for ${characterName} (key="${cacheKey}"): ${voiceId}`);
     res.json({ voiceId, method: 'pool' });
   } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
 });

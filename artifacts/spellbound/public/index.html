@@ -106,25 +106,34 @@
     .p-btn.muted{border-color:rgba(168,50,50,0.4);background:rgba(168,50,50,0.05)}
     .p-btn.muted svg{color:var(--ruby);opacity:0.7}
 
-    /* ── Page roll (horizontal wipe — much less cardboardy) ── */
-    .book-body-wrap{flex:1;overflow:hidden;position:relative;z-index:2}
-    .book-body{height:100%;overflow-y:auto;padding:1.4rem 2.2rem 1.4rem 2.8rem;scroll-behavior:smooth;position:relative}
+    /* ── 3D Page Fold — book spine on the left ── */
+    .book-body-wrap{flex:1;overflow:hidden;position:relative;z-index:2;perspective:1600px;perspective-origin:30% 50%}
+    .book-body{height:100%;overflow-y:auto;padding:1.4rem 2.2rem 1.4rem 2.8rem;scroll-behavior:smooth;position:relative;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform}
     .book-body::-webkit-scrollbar{width:5px}
     .book-body::-webkit-scrollbar-track{background:transparent}
     .book-body::-webkit-scrollbar-thumb{background:rgba(201,168,76,0.25);border-radius:3px}
 
-    @keyframes page-roll-exit{
-      0%  {clip-path:inset(0 0% 0 0);transform:translateX(0) scale(1);opacity:1}
-      60% {clip-path:inset(0 60% 0 0);transform:translateX(-2%) scale(0.99);opacity:0.6}
-      100%{clip-path:inset(0 100% 0 0);transform:translateX(-4%) scale(0.97);opacity:0}
+    /* Exit: page folds back from the spine (left edge stays, right side peels away) */
+    @keyframes page-fold-exit{
+      0%  {transform:rotateY(0deg);opacity:1;filter:brightness(1)}
+      40% {transform:rotateY(-30deg);opacity:1;filter:brightness(0.85)}
+      100%{transform:rotateY(-88deg);opacity:0;filter:brightness(0.5)}
     }
-    @keyframes page-roll-enter{
-      0%  {clip-path:inset(0 0 0 100%);transform:translateX(4%) scale(0.97);opacity:0}
-      40% {clip-path:inset(0 0 0 40%);transform:translateX(2%) scale(0.99);opacity:0.7}
-      100%{clip-path:inset(0 0 0 0%);transform:translateX(0) scale(1);opacity:1}
+    /* Enter: new page unfolds from the spine */
+    @keyframes page-fold-enter{
+      0%  {transform:rotateY(88deg);opacity:0;filter:brightness(0.5)}
+      50% {transform:rotateY(18deg);opacity:1;filter:brightness(0.9)}
+      100%{transform:rotateY(0deg);opacity:1;filter:brightness(1)}
     }
-    .page-exiting{animation:page-roll-exit 0.38s cubic-bezier(0.4,0,0.6,1) forwards;pointer-events:none}
-    .page-entering{animation:page-roll-enter 0.42s cubic-bezier(0.0,0,0.2,1) forwards}
+    .page-exiting{
+      transform-origin:left center;
+      animation:page-fold-exit 0.5s cubic-bezier(0.4,0,1,1) forwards;
+      pointer-events:none
+    }
+    .page-entering{
+      transform-origin:left center;
+      animation:page-fold-enter 0.55s cubic-bezier(0,0,0.2,1) forwards
+    }
 
     /* ── Story text ── */
     .story-text{font-size:1.2rem;line-height:1.75;color:var(--ink)}
@@ -134,39 +143,39 @@
     .dialogue{font-style:italic;position:relative;padding-left:1rem;border-left:3px solid var(--gold);margin:0.7rem 0;text-indent:0 !important}
     .dialogue .spk{font-style:normal;font-weight:700;color:var(--ruby);font-variant:small-caps}
 
-    /* ── Burn unfurl: text appears from a glowing fire line ── */
-    .para-pending{clip-path:inset(0 0 100% 0)}
-    .para-unfurling{clip-path:inset(0 0 0% 0);transition:clip-path var(--unfurl-dur,2s) cubic-bezier(0.25,0.46,0.45,0.94)}
-    .para-done{clip-path:inset(0 0 0% 0)}
+    /* ── Word-by-word fire reveal ── */
+    /* Paragraphs start hidden; words ignite one by one */
+    .para-pending{visibility:hidden}
+    .para-unfurling,.para-done{visibility:visible}
 
-    /* Burn line element injected by JS, sibling of paragraphs inside .book-body */
-    .burn-line{
-      position:absolute;
-      left:2.8rem;right:2.2rem;
-      height:5px;
-      pointer-events:none;
-      z-index:8;
-      border-radius:3px;
-      background:linear-gradient(90deg,
-        transparent 0%,
-        rgba(232,98,10,0.6) 15%,
-        rgba(255,179,71,1) 40%,
-        rgba(255,220,100,1) 50%,
-        rgba(255,179,71,1) 60%,
-        rgba(232,98,10,0.6) 85%,
-        transparent 100%
-      );
-      filter:blur(2.5px);
-      box-shadow:
-        0 0 18px rgba(255,160,40,0.85),
-        0 0 6px rgba(255,220,80,0.9),
-        0 2px 12px rgba(200,80,10,0.5);
-      animation:burn-travel var(--burn-dur,3s) cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+    /* Each word starts invisible, ignites with orange burst → dark ink */
+    .burn-word{opacity:0;display:inline}
+    @keyframes word-ignite{
+      0%  {opacity:0;color:#ffcc44;text-shadow:0 0 18px rgba(255,200,60,1),0 0 6px rgba(255,140,30,0.9);filter:brightness(2)}
+      8%  {opacity:1;color:#e8620a;text-shadow:0 0 12px rgba(232,98,10,0.95),0 0 4px rgba(255,160,50,0.8);filter:brightness(1.5)}
+      35% {color:#7a2e05;text-shadow:0 0 5px rgba(150,60,10,0.35);filter:brightness(1.1)}
+      100%{opacity:1;color:var(--ink);text-shadow:none;filter:brightness(1)}
     }
-    @keyframes burn-travel{
-      0%  {transform:translateY(0);opacity:1}
-      80% {opacity:1}
-      100%{transform:translateY(var(--burn-travel,100px));opacity:0}
+    .burn-word.ignited{animation:word-ignite 0.55s ease-out forwards}
+
+    /* Speaker label in dialogue — appears immediately, not wrapped */
+    .spk-reveal{opacity:0;animation:spk-appear 0.2s ease-out forwards}
+    @keyframes spk-appear{to{opacity:1}}
+
+    /* Ember sparks */
+    .ember{
+      position:absolute;
+      width:3px;height:3px;
+      border-radius:50%;
+      background:radial-gradient(circle,#ffee60 0%,#ff7010 100%);
+      box-shadow:0 0 5px rgba(255,200,50,0.9);
+      pointer-events:none;
+      z-index:9;
+      animation:ember-drift 0.65s ease-out forwards;
+    }
+    @keyframes ember-drift{
+      0%  {transform:translate(0,0) scale(1);opacity:1}
+      100%{transform:translate(var(--vx,0px),var(--vy,-30px)) scale(0.1);opacity:0}
     }
 
     /* ── Footer ── */
@@ -232,7 +241,6 @@
       .book-ftr{padding:0.6rem 1.2rem 0.8rem 1.6rem}
       .story-text{font-size:1.05rem}.mic-btn{width:48px;height:48px}
       .theme-grid{gap:0.4rem}.theme-btn{font-size:0.78rem;padding:0.5rem 0.3rem}
-      .burn-line{left:1.6rem;right:1.2rem}
     }
   </style>
 </head>
@@ -636,10 +644,12 @@ async function displayBeat(beat){
   updateChapterDots(beat.beat_number || S.beatNumber);
 
   // Start voice design for new characters immediately (runs in background)
+  // Normalize names to lowercase to avoid GIRL vs Girl mismatches
   if(beat.new_characters && Object.keys(beat.new_characters).length > 0){
     for(const [name, desc] of Object.entries(beat.new_characters)){
-      if(!S.voiceMap[name] && !S.voiceDesignPromises[name]){
-        S.voiceDesignPromises[name] = designVoice(name, desc);
+      const key = name.toLowerCase();
+      if(!S.voiceMap[key] && !S.voiceDesignPromises[key]){
+        S.voiceDesignPromises[key] = designVoice(name, desc);
       }
     }
   }
@@ -684,14 +694,15 @@ async function displayBeat(beat){
   // SFX in background
   if(beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(()=>{});
 
-  // Resolve voice IDs (may await voice design promises)
+  // Resolve voice IDs — all keys are stored lowercase to avoid case mismatches (GIRL vs Girl)
   async function resolveVoiceId(para){
     if(!para.speaker) return undefined;
     if(para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
-    let vid = S.voiceMap[para.speaker];
-    if(!vid && S.voiceDesignPromises[para.speaker]){
-      await S.voiceDesignPromises[para.speaker];
-      vid = S.voiceMap[para.speaker];
+    const key = para.speaker.toLowerCase();
+    let vid = S.voiceMap[key];
+    if(!vid && S.voiceDesignPromises[key]){
+      await S.voiceDesignPromises[key];
+      vid = S.voiceMap[key];
     }
     return vid;
   }
@@ -705,45 +716,54 @@ async function displayBeat(beat){
     } catch { return null; }
   });
 
-  // Play paragraphs in sequence with burn reveal
+  // Play paragraphs in sequence with word-by-word fire reveal
   for(let i = 0; i < paragraphs.length; i++){
     const para = paragraphs[i];
     const audioData = await ttsPromises[i];
 
+    // Wrap words for fire ignition (skips .spk speaker labels)
+    wrapWordsForBurn(para.el);
+    // Make speaker label appear immediately with a soft flash
+    const spk = para.el.querySelector('.spk');
+    if(spk){ spk.style.opacity='0'; spk.classList.add('spk-reveal'); }
+
     if(S.muted || !audioData){
       para.el.classList.remove('para-pending');
       para.el.classList.add('para-done');
+      para.el.querySelectorAll('.burn-word').forEach(w => { w.style.animation='none'; w.style.opacity='1'; w.style.color=''; });
       continue;
     }
 
     const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
     S.currentAudio = audio;
     const dur = await audioDur(audio);
-    const unfurlDur = Math.max(dur * 0.88, 0.5);
+    const unfurlDur = Math.max(dur * 0.92, 0.5);
 
-    // Set clip-path transition duration
-    para.el.style.setProperty('--unfurl-dur', `${unfurlDur}s`);
     para.el.classList.remove('para-pending');
     para.el.classList.add('para-unfurling');
 
-    // Inject burn line into the book-body (not inside the paragraph — so it's not clipped)
-    const burnEl = document.createElement('div');
-    burnEl.className = 'burn-line';
-    burnEl.style.setProperty('--burn-dur', `${unfurlDur}s`);
-    // Position at the top of this paragraph, then animate down its height
-    const paraTop = para.el.offsetTop;
-    const paraHeight = para.el.offsetHeight || 60;
-    burnEl.style.top = `${paraTop}px`;
-    burnEl.style.setProperty('--burn-travel', `${paraHeight}px`);
-    bookBody.appendChild(burnEl);
+    // Schedule word ignitions evenly across audio duration
+    const words = Array.from(para.el.querySelectorAll('.burn-word'));
+    const ignitionTimers = [];
+    words.forEach((word, idx) => {
+      const delay = words.length > 1 ? (idx / (words.length - 1)) * unfurlDur * 1000 : 0;
+      ignitionTimers.push(setTimeout(() => {
+        word.classList.add('ignited');
+        spawnEmbers(word, bookBody);
+      }, delay));
+    });
 
     await new Promise(resolve => {
       const cleanup = () => {
+        ignitionTimers.forEach(t => clearTimeout(t));
+        words.forEach(w => {
+          if(!w.classList.contains('ignited')){
+            w.style.animation = 'none';
+            w.style.opacity   = '1';
+            w.style.color     = '';
+          }
+        });
         para.el.classList.replace('para-unfurling','para-done');
-        // Fade out the burn line
-        burnEl.style.transition = 'opacity 0.3s';
-        burnEl.style.opacity = '0';
-        setTimeout(() => burnEl.remove(), 350);
         resolve();
       };
       audio.play().catch(() => { cleanup(); });
@@ -818,9 +838,58 @@ function updateChapterDots(current){
 }
 
 // ─────────────────────────────────────────────
+// WORD BURN HELPERS
+// ─────────────────────────────────────────────
+
+// Wraps each word in a .burn-word span for ignition animations.
+// Skips .spk speaker labels so their colour/style is preserved.
+function wrapWordsForBurn(el){
+  function processNode(node){
+    if(node.nodeType === Node.TEXT_NODE && node.textContent.trim()){
+      if(node.parentElement && node.parentElement.classList.contains('spk')) return;
+      const parts = node.textContent.split(/(\s+)/);
+      const frag  = document.createDocumentFragment();
+      parts.forEach(part => {
+        if(/^\s+$/.test(part) || !part){ frag.appendChild(document.createTextNode(part)); return; }
+        const span = document.createElement('span');
+        span.className = 'burn-word';
+        span.textContent = part;
+        frag.appendChild(span);
+      });
+      node.parentNode.replaceChild(frag, node);
+    } else if(node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('spk')){
+      Array.from(node.childNodes).forEach(child => processNode(child));
+    }
+  }
+  Array.from(el.childNodes).forEach(child => processNode(child));
+}
+
+// Spawn 2-3 tiny ember sparks from a word element
+function spawnEmbers(wordEl, container){
+  const wRect = wordEl.getBoundingClientRect();
+  const cRect = container.getBoundingClientRect();
+  const baseX = wRect.left - cRect.left + wRect.width * 0.5;
+  const baseY = wRect.top  - cRect.top  + container.scrollTop;
+  const count = 2 + Math.floor(Math.random() * 2);
+  for(let i = 0; i < count; i++){
+    const e = document.createElement('div');
+    e.className = 'ember';
+    const vx = (Math.random() - 0.5) * 36;
+    const vy = -(12 + Math.random() * 28);
+    const x  = baseX + (Math.random() - 0.5) * wRect.width * 0.8;
+    e.style.cssText = `left:${x}px;top:${baseY}px;animation-delay:${Math.random()*0.12}s`;
+    e.style.setProperty('--vx', `${vx}px`);
+    e.style.setProperty('--vy', `${vy}px`);
+    container.appendChild(e);
+    setTimeout(() => e.remove(), 800);
+  }
+}
+
+// ─────────────────────────────────────────────
 // VOICE DESIGN
 // ─────────────────────────────────────────────
 async function designVoice(name, description){
+  const key = name.toLowerCase(); // always store lowercase to match resolveVoiceId
   try {
     const r = await fetch('/spellbound-api/voice-design', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -828,8 +897,8 @@ async function designVoice(name, description){
     });
     const d = await r.json();
     if(d.voiceId){
-      S.voiceMap[name] = d.voiceId;
-      console.log(`[client] Voice for ${name}: ${d.voiceId} (${d.method||'?'})`);
+      S.voiceMap[key] = d.voiceId;
+      console.log(`[client] Voice for ${name} (key="${key}"): ${d.voiceId} (${d.method||'?'})`);
     }
   } catch(err){
     console.warn('Voice design failed for', name, err);
