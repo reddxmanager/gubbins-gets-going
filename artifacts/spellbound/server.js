@@ -87,22 +87,33 @@ async function loadVoicePool() {
     if (!r.ok) { console.warn('[pool] EL voices fetch failed:', r.status); return; }
     const { voices } = await r.json();
 
+    // ① Determine final narrator FIRST — before building the char pool
+    const narratorVoice = voices.find(v => v.voice_id === NARRATOR_ID);
+    if (!narratorVoice) {
+      // George not on account; pick the closest alternative (male British, not in pool)
+      const alt = voices.find(v => v.labels?.gender === 'male' && v.labels?.accent?.toLowerCase().includes('british'));
+      NARRATOR = alt?.voice_id || NARRATOR_ID;
+      console.warn(`[pool] Narrator ${NARRATOR_ID} not found — using ${NARRATOR}`);
+    } else {
+      NARRATOR = NARRATOR_ID;
+    }
+
+    // ② Build char pool excluding the FINAL narrator ID (avoids narrator-as-character bug)
     charVoicePool = voices
-      .filter(v => v.voice_id !== NARRATOR) // exclude narrator
+      .filter(v => v.voice_id !== NARRATOR)
       .map(v => ({ id: v.voice_id, name: v.name, tags: buildTags(v) }));
 
-    // Ensure narrator is available (if not found, fallback stays as hardcoded ID)
-    const narratorVoice = voices.find(v => v.voice_id === NARRATOR_ID);
-    NARRATOR = narratorVoice ? NARRATOR_ID : (voices.find(v => (v.labels?.gender === 'male') && v.labels?.accent?.includes('british'))?.voice_id || NARRATOR_ID);
+    // ③ Hero fallback: first young voice in pool, then first female, then first available
+    heroFallbackVoice =
+      charVoicePool.find(v => v.tags.includes('young'))?.id ||
+      charVoicePool.find(v => v.tags.includes('female'))?.id ||
+      charVoicePool[0]?.id ||
+      null;
 
-    // Hero fallback: first young, non-deep voice in pool
-    heroFallbackVoice = charVoicePool.find(v => v.tags.includes('young'))?.id
-      || charVoicePool.find(v => v.tags.includes('female'))?.id
-      || charVoicePool[0]?.id
-      || null;
-
-    console.log(`[pool] Loaded ${charVoicePool.length} voices. Narrator:${NARRATOR} HeroFallback:${heroFallbackVoice}`);
-    console.log('[pool] Pool:', charVoicePool.map(v => `${v.name}[${v.id.slice(0,6)}](${v.tags.slice(0,4).join(',')})`).join(' | '));
+    // Verify narrator not in char pool
+    const narratorInPool = charVoicePool.some(v => v.id === NARRATOR);
+    console.log(`[pool] Loaded ${charVoicePool.length} voices | Narrator:${NARRATOR}${narratorInPool ? ' ⚠️ STILL IN POOL' : ' ✓ excluded'} | HeroFallback:${heroFallbackVoice ?? 'null ⚠️'}`);
+    if (!heroFallbackVoice) console.warn('[pool] No heroFallbackVoice — hero TTS will use narrator');
   } catch (err) {
     console.warn('[pool] Failed to load voice pool:', err.message);
   }
@@ -382,7 +393,11 @@ app.get('/spellbound-api/voices', (req, res) => res.json({
 app.get('*', (req, res) => res.sendFile(join(__dirname, 'public', 'index.html')));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', async () => {
-  console.log(`Spellbound :${PORT} | EL:${EL?'OK':'MISSING'} AK:${AK?'OK':'MISSING'} | Narrator:${NARRATOR}`);
-  await loadVoicePool(); // runs after server is up, non-blocking
+
+// Load voice pool BEFORE accepting requests — eliminates race on /voices endpoint
+console.log(`Spellbound starting :${PORT} | EL:${EL?'OK':'MISSING'} AK:${AK?'OK':'MISSING'}`);
+await loadVoicePool();
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Spellbound :${PORT} ready | Narrator:${NARRATOR} | HeroFallback:${heroFallbackVoice ?? 'null'} | Pool:${charVoicePool.length} voices`);
 });
