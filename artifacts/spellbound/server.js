@@ -90,10 +90,12 @@ async function loadVoicePool() {
     // ① Determine final narrator FIRST — before building the char pool
     const narratorVoice = voices.find(v => v.voice_id === NARRATOR_ID);
     if (!narratorVoice) {
-      // George not on account; pick the closest alternative (male British, not in pool)
-      const alt = voices.find(v => v.labels?.gender === 'male' && v.labels?.accent?.toLowerCase().includes('british'));
+      // George not on account; pick closest alternative — guaranteed to be a real voice ID
+      const alt = voices.find(v => v.labels?.gender === 'male' && v.labels?.accent?.toLowerCase().includes('british'))
+        || voices.find(v => v.labels?.gender === 'male')
+        || voices[0];
       NARRATOR = alt?.voice_id || NARRATOR_ID;
-      console.warn(`[pool] Narrator ${NARRATOR_ID} not found — using ${NARRATOR}`);
+      console.warn(`[pool] Narrator ${NARRATOR_ID} not found — using ${NARRATOR} (${alt?.name || 'hardcoded fallback'})`);
     } else {
       NARRATOR = NARRATOR_ID;
     }

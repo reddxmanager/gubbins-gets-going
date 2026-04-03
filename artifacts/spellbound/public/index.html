@@ -458,6 +458,7 @@ const S = {
   history:[],
   heroVoiceId:null,
   heroFallbackVoice:null, // set from server /voices endpoint at startup
+  narratorVoice:null,     // narrator voice ID — last-resort hero TTS fallback
   voiceMap:{},
   voiceDesignPromises:{},
   muted:false,
@@ -472,11 +473,15 @@ const S = {
   musicEnabled:true,
 };
 
-// Fetch hero fallback voice from server at startup
+// Fetch hero fallback voice (and narrator) from server at startup
 (async () => {
   try {
     const r = await fetch('/spellbound-api/voices');
-    if(r.ok){ const d = await r.json(); if(d.heroFallback) S.heroFallbackVoice = d.heroFallback; }
+    if(r.ok){
+      const d = await r.json();
+      if(d.heroFallback) S.heroFallbackVoice = d.heroFallback;
+      if(d.narrator)     S.narratorVoice     = d.narrator;
+    }
   } catch {}
 })();
 
@@ -1215,8 +1220,9 @@ async function continueStory(heroText){
     const beatPromise = genBeat(heroText);
 
     // Play hero's response in their own voice (from chapter 2 onwards)
+    // Chain: cloned voice → pool fallback → narrator (last resort, guaranteed non-null if server ran)
     if(S.beatNumber >= 2 && !S.muted){
-      const heroVid = S.heroVoiceId || S.heroFallbackVoice;
+      const heroVid = S.heroVoiceId || S.heroFallbackVoice || S.narratorVoice;
       if(heroVid){
         try {
           const heroAudio = await getTTS(heroText, heroVid);
