@@ -89,11 +89,17 @@ app.post('/spellbound-api/story', async (req, res) => {
       }
       msgs.push({ role: 'user', content: contPrompt(heroName, heroAction, beatNumber) });
     }
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': AK, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, system: sysPrompt(heroName, age, theme), messages: msgs }),
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90_000);
+    let r;
+    try {
+      r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': AK, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, system: sysPrompt(heroName, age, theme), messages: msgs }),
+        signal: ctrl.signal,
+      });
+    } finally { clearTimeout(timer); }
     if (!r.ok) { const e = await r.text(); console.error('Story err:', r.status, e); return res.status(500).json({ error: 'Story failed', details: e }); }
     const d = await r.json();
     const txt = d.content?.[0]?.text || '';

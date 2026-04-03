@@ -290,6 +290,8 @@
 <div id="loading" class="screen">
   <p class="loading-text" id="loadingText">Opening your story...</p>
   <div class="dots"><span></span><span></span><span></span></div>
+  <p id="loadingHint" style="font-family:'Quicksand',sans-serif;font-size:0.78rem;color:rgba(201,168,76,0.5);margin-top:1.5rem;letter-spacing:0.05em;max-width:220px;text-align:center;line-height:1.6;transition:opacity 1s"></p>
+  <button id="retryBtn" style="display:none;margin-top:1.5rem;padding:0.6rem 1.6rem;font-family:'Cinzel',serif;font-size:0.85rem;font-weight:600;letter-spacing:0.08em;border:1.5px solid rgba(201,168,76,0.5);border-radius:0.5rem;background:transparent;color:rgba(201,168,76,0.7);cursor:pointer" onclick="location.reload()">Try Again</button>
 </div>
 
 <!-- ═══ STORYBOOK ═══ -->
@@ -524,6 +526,47 @@ async function stopCloneRec(){
 }
 
 // ─────────────────────────────────────────────
+// LOADING MESSAGES  (cycling so user knows it's alive)
+// ─────────────────────────────────────────────
+const LOAD_MSGS = [
+  'Weaving your story…',
+  'Sprinkling some magic…',
+  'Summoning characters…',
+  'Painting the scene…',
+  'Choosing the perfect words…',
+  'Polishing the adventure…',
+  'Almost ready…',
+];
+let _loadTimer = null, _loadTimeout = null, _loadMsg = 0;
+
+function startLoadingCycle(msg){
+  stopLoadingCycle();
+  $('#loadingText').textContent = msg || LOAD_MSGS[0];
+  $('#loadingHint').textContent = '';
+  $('#retryBtn').style.display = 'none';
+  _loadMsg = 0;
+  _loadTimer = setInterval(() => {
+    _loadMsg = (_loadMsg + 1) % LOAD_MSGS.length;
+    $('#loadingText').textContent = LOAD_MSGS[_loadMsg];
+  }, 3500);
+  // After 25s show a reassuring hint
+  _loadTimeout = setTimeout(() => {
+    $('#loadingHint').textContent = 'Great stories take a moment to tell. Hang tight!';
+    // After 90s show retry button
+    _loadTimeout = setTimeout(() => {
+      $('#loadingText').textContent = 'Taking longer than expected…';
+      $('#retryBtn').style.display = '';
+    }, 65_000);
+  }, 25_000);
+}
+
+function stopLoadingCycle(){
+  clearInterval(_loadTimer);
+  clearTimeout(_loadTimeout);
+  _loadTimer = null; _loadTimeout = null;
+}
+
+// ─────────────────────────────────────────────
 // START ADVENTURE
 // ─────────────────────────────────────────────
 async function startAdventure(){
@@ -535,14 +578,18 @@ async function startAdventure(){
   S.voiceMap   = {};
   S.voiceDesignPromises = {};
   show('loading');
+  startLoadingCycle('Opening your story…');
   try {
     const beat = await genBeat(null);
+    stopLoadingCycle();
     show('storybook');
     await displayBeat(beat);
   } catch(err){
+    stopLoadingCycle();
     console.error('Start error:', err);
-    alert('Something went wrong. Check your API keys and try again.');
-    show('onboarding');
+    $('#loadingText').textContent = 'Something went wrong';
+    $('#loadingHint').textContent = 'Check your connection and try again.';
+    $('#retryBtn').style.display = '';
   }
 }
 
@@ -619,56 +666,55 @@ async function displayBeat(beat){
   // SFX in background
   if(beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(()=>{});
 
-  // NARRATE each paragraph with magical scroll unfurl
-  for(const para of paragraphs){
-    let voiceId;
-
-    if(para.speaker){
-      const speakerKey = para.speaker;
-      // Check if it's the hero
-      if(speakerKey.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId){
-        voiceId = S.heroVoiceId;
-      } else {
-        // Await voice design promise if still pending
-        voiceId = S.voiceMap[speakerKey];
-        if(!voiceId && S.voiceDesignPromises[speakerKey]){
-          await S.voiceDesignPromises[speakerKey];
-          voiceId = S.voiceMap[speakerKey];
-        }
-      }
+  // Resolve voice IDs for each paragraph (may wait on voice design promises)
+  async function resolveVoiceId(para){
+    if(!para.speaker) return undefined;
+    if(para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
+    let vid = S.voiceMap[para.speaker];
+    if(!vid && S.voiceDesignPromises[para.speaker]){
+      await S.voiceDesignPromises[para.speaker];
+      vid = S.voiceMap[para.speaker];
     }
+    return vid;
+  }
 
+  // Pre-fetch TTS for ALL paragraphs in parallel (big speed win)
+  const ttsPromises = paragraphs.map(async para => {
     try {
-      if(S.muted){
-        // Just reveal instantly
-        para.el.classList.remove('para-pending');
-        para.el.classList.add('para-done');
-        continue;
-      }
-
+      const voiceId = await resolveVoiceId(para);
       const audioData = await getTTS(para.text, voiceId);
-      const audio     = new Audio(`data:audio/mpeg;base64,${audioData}`);
-      S.currentAudio  = audio;
-      const dur       = await audioDur(audio);
+      return audioData;
+    } catch { return null; }
+  });
 
-      // Set CSS transition duration to match audio
-      para.el.style.setProperty('--unfurl-dur', `${Math.max(dur * 0.9, 0.5)}s`);
-      para.el.classList.remove('para-pending');
-      para.el.classList.add('para-unfurling');
+  // Play paragraphs in order as their audio becomes ready
+  for(let i = 0; i < paragraphs.length; i++){
+    const para = paragraphs[i];
+    const audioData = await ttsPromises[i];
 
-      await new Promise(resolve => {
-        audio.play().catch(() => {
-          para.el.classList.replace('para-unfurling','para-done');
-          resolve();
-        });
-        audio.onended = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
-        audio.onerror = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
-        bookBody.scrollTop = bookBody.scrollHeight;
-      });
-    } catch {
+    if(S.muted || !audioData){
       para.el.classList.remove('para-pending');
       para.el.classList.add('para-done');
+      continue;
     }
+
+    const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
+    S.currentAudio = audio;
+    const dur = await audioDur(audio);
+
+    para.el.style.setProperty('--unfurl-dur', `${Math.max(dur * 0.9, 0.5)}s`);
+    para.el.classList.remove('para-pending');
+    para.el.classList.add('para-unfurling');
+
+    await new Promise(resolve => {
+      audio.play().catch(() => {
+        para.el.classList.replace('para-unfurling','para-done');
+        resolve();
+      });
+      audio.onended = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
+      audio.onerror = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
+      bookBody.scrollTop = bookBody.scrollHeight;
+    });
   }
 
   // Check ending
@@ -965,14 +1011,28 @@ function hideProc()   { $('#proc').classList.remove('vis'); }
 // ─────────────────────────────────────────────
 async function continueStory(heroText){
   if(S.history.length > 0) S.history[S.history.length-1].response = heroText;
-  showProc('Turning the page...');
+
+  const chapterMsgs = [
+    'Turning the page…',
+    'What happens next…',
+    'Spinning the next chapter…',
+    'The story continues…',
+    'Writing the next twist…',
+  ];
+  showProc(chapterMsgs[Math.floor(Math.random() * chapterMsgs.length)]);
+  const procCycle = setInterval(() => {
+    $('#procTxt').textContent = chapterMsgs[Math.floor(Math.random() * chapterMsgs.length)];
+  }, 3500);
+
   try {
     const beat = await genBeat(heroText);
+    clearInterval(procCycle);
     hideProc();
     await displayBeat(beat);
   } catch(err){
+    clearInterval(procCycle);
     console.error(err);
-    $('#procTxt').textContent = 'Something went wrong...';
+    $('#procTxt').textContent = 'Something went wrong…';
     setTimeout(() => {
       hideProc();
       if(S.useText) $('#txtRow').classList.add('vis'); else micBtn.classList.add('vis');
