@@ -14,6 +14,7 @@
       --gold:#c9a84c;--gold-glow:#e8c84c;--ruby:#a83232;--forest:#2d5a3d;--sky:#4a6fa5;
       --shadow:rgba(44,24,16,0.15);--page-shadow:rgba(44,24,16,0.3);
       --mood-bg:#1a0f0a;--mood-glow:rgba(201,168,76,0.05);
+      --burn-orange:#e8620a;--burn-amber:#ffb347;
     }
     html,body{width:100%;height:100%;overflow:hidden;font-family:'Crimson Text',Georgia,serif;background:var(--mood-bg);color:var(--ink);transition:background 2s ease}
 
@@ -89,31 +90,41 @@
     .book::before{content:'';position:absolute;left:0;top:0;bottom:0;width:22px;background:linear-gradient(90deg,#8b6914,var(--gold) 40%,#d4b04a 60%,var(--gold) 80%,#8b6914);border-radius:0.4rem 0 0 0.4rem;box-shadow:inset -2px 0 4px rgba(0,0,0,0.2);z-index:3}
     .book::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0,transparent 28px,rgba(201,168,76,0.03) 28px,rgba(201,168,76,0.03) 29px);pointer-events:none;border-radius:0.4rem 1.4rem 1.4rem 0.4rem}
 
-    .book-hdr{padding:1.2rem 2rem 0.6rem 2.8rem;border-bottom:1px solid rgba(201,168,76,0.25);display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2}
-    .beat-lbl{font-family:'Quicksand',sans-serif;font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.15em;color:var(--gold)}
-    .chapter-dots{display:flex;gap:4px;align-items:center}
-    .ch-dot{width:6px;height:6px;border-radius:50%;background:var(--parch-dark);transition:all 0.3s}
+    /* Header: flex row, parent controls live inside it, no absolute overlap */
+    .book-hdr{padding:0.7rem 1rem 0.6rem 2.8rem;border-bottom:1px solid rgba(201,168,76,0.25);display:flex;align-items:center;gap:0.6rem;position:relative;z-index:4;min-height:3rem}
+    .hdr-meta{display:flex;flex-direction:column;line-height:1.2;flex-shrink:0}
+    .beat-lbl{font-family:'Quicksand',sans-serif;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.15em;color:var(--gold)}
+    .mood-lbl{font-family:'Quicksand',sans-serif;font-size:0.62rem;font-weight:500;color:var(--ink-light);opacity:0.5;text-transform:uppercase;letter-spacing:0.1em}
+    .chapter-dots{display:flex;gap:4px;align-items:center;flex:1;flex-wrap:wrap}
+    .ch-dot{width:6px;height:6px;border-radius:50%;background:var(--parch-dark);transition:all 0.3s;flex-shrink:0}
     .ch-dot.current{background:var(--gold);width:8px;height:8px}
     .ch-dot.done{background:var(--forest)}
-    .mood-lbl{font-family:'Quicksand',sans-serif;font-size:0.68rem;font-weight:500;color:var(--ink-light);opacity:0.5;text-transform:uppercase;letter-spacing:0.1em}
+    .parent-bar{display:flex;gap:0.4rem;flex-shrink:0}
+    .p-btn{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(201,168,76,0.3);background:rgba(250,243,224,0.8);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+    .p-btn:hover{border-color:var(--gold);background:var(--parchment)}
+    .p-btn svg{width:15px;height:15px;color:var(--ink-light)}
+    .p-btn.muted{border-color:rgba(168,50,50,0.4);background:rgba(168,50,50,0.05)}
+    .p-btn.muted svg{color:var(--ruby);opacity:0.7}
 
-    /* ── Page turn perspective ── */
-    .book-body-wrap{flex:1;overflow:hidden;position:relative;z-index:2;perspective:1200px}
-    .book-body{height:100%;overflow-y:auto;padding:1.4rem 2.2rem 1.4rem 2.8rem;scroll-behavior:smooth;transform-origin:left center;backface-visibility:hidden}
+    /* ── Page roll (horizontal wipe — much less cardboardy) ── */
+    .book-body-wrap{flex:1;overflow:hidden;position:relative;z-index:2}
+    .book-body{height:100%;overflow-y:auto;padding:1.4rem 2.2rem 1.4rem 2.8rem;scroll-behavior:smooth;position:relative}
     .book-body::-webkit-scrollbar{width:5px}
     .book-body::-webkit-scrollbar-track{background:transparent}
     .book-body::-webkit-scrollbar-thumb{background:rgba(201,168,76,0.25);border-radius:3px}
 
-    @keyframes page-exit{
-      0%{transform:rotateY(0deg) translateX(0);opacity:1}
-      100%{transform:rotateY(-25deg) translateX(40px);opacity:0}
+    @keyframes page-roll-exit{
+      0%  {clip-path:inset(0 0% 0 0);transform:translateX(0) scale(1);opacity:1}
+      60% {clip-path:inset(0 60% 0 0);transform:translateX(-2%) scale(0.99);opacity:0.6}
+      100%{clip-path:inset(0 100% 0 0);transform:translateX(-4%) scale(0.97);opacity:0}
     }
-    @keyframes page-enter{
-      0%{transform:rotateY(15deg) translateX(-20px);opacity:0}
-      100%{transform:rotateY(0deg) translateX(0);opacity:1}
+    @keyframes page-roll-enter{
+      0%  {clip-path:inset(0 0 0 100%);transform:translateX(4%) scale(0.97);opacity:0}
+      40% {clip-path:inset(0 0 0 40%);transform:translateX(2%) scale(0.99);opacity:0.7}
+      100%{clip-path:inset(0 0 0 0%);transform:translateX(0) scale(1);opacity:1}
     }
-    .page-exiting{animation:page-exit 0.35s ease-in forwards;pointer-events:none}
-    .page-entering{animation:page-enter 0.45s ease-out forwards}
+    .page-exiting{animation:page-roll-exit 0.38s cubic-bezier(0.4,0,0.6,1) forwards;pointer-events:none}
+    .page-entering{animation:page-roll-enter 0.42s cubic-bezier(0.0,0,0.2,1) forwards}
 
     /* ── Story text ── */
     .story-text{font-size:1.2rem;line-height:1.75;color:var(--ink)}
@@ -123,28 +134,53 @@
     .dialogue{font-style:italic;position:relative;padding-left:1rem;border-left:3px solid var(--gold);margin:0.7rem 0;text-indent:0 !important}
     .dialogue .spk{font-style:normal;font-weight:700;color:var(--ruby);font-variant:small-caps}
 
-    /* ── Magical scroll unfurl ── */
-    .para-pending{clip-path:inset(0 0 100% 0);opacity:0.7}
-    .para-unfurling{transition:clip-path var(--unfurl-dur,2s) cubic-bezier(0.25,0.46,0.45,0.94);clip-path:inset(0 0 0% 0);opacity:1}
-    .para-done{clip-path:inset(0 0 0% 0);opacity:1}
+    /* ── Burn unfurl: text appears from a glowing fire line ── */
+    .para-pending{clip-path:inset(0 0 100% 0)}
+    .para-unfurling{clip-path:inset(0 0 0% 0);transition:clip-path var(--unfurl-dur,2s) cubic-bezier(0.25,0.46,0.45,0.94)}
+    .para-done{clip-path:inset(0 0 0% 0)}
+
+    /* Burn line element injected by JS, sibling of paragraphs inside .book-body */
+    .burn-line{
+      position:absolute;
+      left:2.8rem;right:2.2rem;
+      height:5px;
+      pointer-events:none;
+      z-index:8;
+      border-radius:3px;
+      background:linear-gradient(90deg,
+        transparent 0%,
+        rgba(232,98,10,0.6) 15%,
+        rgba(255,179,71,1) 40%,
+        rgba(255,220,100,1) 50%,
+        rgba(255,179,71,1) 60%,
+        rgba(232,98,10,0.6) 85%,
+        transparent 100%
+      );
+      filter:blur(2.5px);
+      box-shadow:
+        0 0 18px rgba(255,160,40,0.85),
+        0 0 6px rgba(255,220,80,0.9),
+        0 2px 12px rgba(200,80,10,0.5);
+      animation:burn-travel var(--burn-dur,3s) cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+    }
+    @keyframes burn-travel{
+      0%  {transform:translateY(0);opacity:1}
+      80% {opacity:1}
+      100%{transform:translateY(var(--burn-travel,100px));opacity:0}
+    }
 
     /* ── Footer ── */
     .book-ftr{padding:0.8rem 2.2rem 1rem 2.8rem;border-top:1px solid rgba(201,168,76,0.25);position:relative;z-index:2}
 
-    /* Prompt area */
     .prompt-area{display:flex;align-items:flex-start;gap:0.6rem;margin-bottom:0.7rem;opacity:0;transition:opacity 0.6s;pointer-events:none}
     .prompt-area.vis{opacity:1;pointer-events:auto}
-    .prompt-icon{font-size:1.4rem;flex-shrink:0;margin-top:0.1rem;animation:prompt-pulse 2s ease-in-out infinite}
-    @keyframes prompt-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
     .prompt-txt{font-family:'Cinzel',serif;font-size:1rem;color:var(--gold);font-weight:600;letter-spacing:0.03em;line-height:1.4;flex:1}
 
-    /* Suggestion chips */
     .suggestion-chips{display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.7rem;opacity:0;transition:opacity 0.5s;pointer-events:none}
     .suggestion-chips.vis{opacity:1;pointer-events:auto}
     .chip{padding:0.35rem 0.85rem;font-family:'Quicksand',sans-serif;font-weight:600;font-size:0.8rem;border:1.5px solid rgba(201,168,76,0.4);border-radius:2rem;background:rgba(201,168,76,0.08);color:var(--ink-light);cursor:pointer;transition:all 0.2s}
     .chip:hover{border-color:var(--gold);background:rgba(201,168,76,0.2);color:var(--ink)}
 
-    /* Input row */
     .input-row{display:flex;align-items:center;gap:0.6rem}
     .mic-btn{width:54px;height:54px;border-radius:50%;border:2.5px solid var(--gold);background:rgba(201,168,76,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.3s;flex-shrink:0;opacity:0;pointer-events:none;position:relative}
     .mic-btn.vis{opacity:1;pointer-events:auto}
@@ -164,14 +200,6 @@
 
     .input-tog{font-family:'Quicksand',sans-serif;font-size:0.68rem;color:var(--ink-light);opacity:0.45;cursor:pointer;border:none;background:none;text-decoration:underline;transition:opacity 0.2s;flex-shrink:0}
     .input-tog:hover{opacity:0.8}
-
-    /* Parent controls */
-    .parent-bar{position:absolute;top:0.8rem;right:1rem;z-index:5;display:flex;gap:0.5rem}
-    .p-btn{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(201,168,76,0.3);background:rgba(250,243,224,0.8);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
-    .p-btn:hover{border-color:var(--gold);background:var(--parchment)}
-    .p-btn svg{width:16px;height:16px;color:var(--ink-light)}
-    .p-btn.muted{border-color:rgba(168,50,50,0.4);background:rgba(168,50,50,0.05)}
-    .p-btn.muted svg{color:var(--ruby);opacity:0.7}
 
     /* Processing overlay */
     .proc{position:absolute;inset:0;background:rgba(250,243,224,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;z-index:10;opacity:0;pointer-events:none;transition:opacity 0.4s;border-radius:0.4rem 1.4rem 1.4rem 0.4rem}
@@ -200,10 +228,11 @@
       .card{padding:1.8rem 1.2rem}.logo{font-size:2.4rem}
       .book{height:92vh;border-radius:0}.book::before{width:12px}
       .book-body{padding:1rem 1.2rem 1rem 1.6rem}
-      .book-hdr{padding:0.8rem 1.2rem 0.4rem 1.6rem}
+      .book-hdr{padding:0.6rem 0.8rem 0.5rem 1.6rem}
       .book-ftr{padding:0.6rem 1.2rem 0.8rem 1.6rem}
       .story-text{font-size:1.05rem}.mic-btn{width:48px;height:48px}
       .theme-grid{gap:0.4rem}.theme-btn{font-size:0.78rem;padding:0.5rem 0.3rem}
+      .burn-line{left:1.6rem;right:1.2rem}
     }
   </style>
 </head>
@@ -297,22 +326,22 @@
 <!-- ═══ STORYBOOK ═══ -->
 <div id="storybook" class="screen">
   <div class="book">
-    <div class="parent-bar">
-      <button class="p-btn" id="volBtn" title="Mute/Unmute">
-        <!-- Speaker ON icon -->
-        <svg id="volIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-        <!-- Speaker OFF icon (muted) -->
-        <svg id="volIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-      </button>
-      <button class="p-btn" id="endBtn" title="End Story">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-
+    <!-- Header: beat label, mood, chapter dots, parent controls — all in one flex row -->
     <div class="book-hdr">
-      <span class="beat-lbl" id="beatLbl">Chapter 1</span>
+      <div class="hdr-meta">
+        <span class="beat-lbl" id="beatLbl">Chapter 1</span>
+        <span class="mood-lbl" id="moodLbl"></span>
+      </div>
       <div class="chapter-dots" id="chapterDots"></div>
-      <span class="mood-lbl" id="moodLbl"></span>
+      <div class="parent-bar">
+        <button class="p-btn" id="volBtn" title="Mute/Unmute">
+          <svg id="volIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="volIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button class="p-btn" id="endBtn" title="End Story">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
     </div>
 
     <div class="book-body-wrap">
@@ -322,14 +351,10 @@
     </div>
 
     <div class="book-ftr">
-      <!-- Prompt spoken by narrator/character -->
       <div class="prompt-area" id="promptArea">
-        <span class="prompt-icon" id="promptIcon">📖</span>
         <p class="prompt-txt" id="promptTxt"></p>
       </div>
-      <!-- Suggestion chips -->
       <div class="suggestion-chips" id="suggChips"></div>
-      <!-- Input row -->
       <div class="input-row">
         <button class="mic-btn" id="micBtn" title="Tap to speak">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="1" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -339,7 +364,7 @@
           <input type="text" class="txt-in" id="txtIn" placeholder="Type your response..." autocomplete="off" />
           <button class="send-btn" id="sendBtn">Go</button>
         </div>
-        <button class="input-tog" id="inputTog">⌨️ type</button>
+        <button class="input-tog" id="inputTog">type instead</button>
       </div>
     </div>
 
@@ -373,11 +398,6 @@
   </div>
 </div>
 
-<!-- ═══ MUSIC: drop mood MP3s into /music/ folder ═══
-  Filenames: wonder.mp3  tension.mp3  action.mp3  calm.mp3
-             mysterious.mp3  triumphant.mp3  silly.mp3  spooky.mp3
--->
-
 <script>
 // ─────────────────────────────────────────────
 // UTILITY
@@ -397,8 +417,8 @@ const S = {
   heroName:'', age:0, theme:'', beatNumber:0,
   history:[],
   heroVoiceId:null,
-  voiceMap:{},             // character name → voiceId
-  voiceDesignPromises:{},  // character name → Promise
+  voiceMap:{},
+  voiceDesignPromises:{},
   muted:false,
   useText:false,
   isRecording:false,
@@ -514,7 +534,7 @@ async function stopCloneRec(){
             body: JSON.stringify({ audio:reader.result.split(',')[1], mimeType:S.mediaRecorder.mimeType, heroName:$('#inName').value.trim()||'Hero' }),
           });
           const d = await r.json();
-          if(d.voiceId){ S.heroVoiceId = d.voiceId; $('#cloneStatus').textContent = '✨ Voice captured! Ready to begin.'; $('#beginBtn').disabled = false; }
+          if(d.voiceId){ S.heroVoiceId = d.voiceId; $('#cloneStatus').textContent = 'Voice captured! Ready to begin.'; $('#beginBtn').disabled = false; }
           else { $('#cloneStatus').textContent = 'Could not process — try again or skip.'; }
         } catch { $('#cloneStatus').textContent = 'Clone failed. You can skip this step.'; }
         resolve();
@@ -526,7 +546,7 @@ async function stopCloneRec(){
 }
 
 // ─────────────────────────────────────────────
-// LOADING MESSAGES  (cycling so user knows it's alive)
+// LOADING MESSAGES
 // ─────────────────────────────────────────────
 const LOAD_MSGS = [
   'Weaving your story…',
@@ -549,10 +569,8 @@ function startLoadingCycle(msg){
     _loadMsg = (_loadMsg + 1) % LOAD_MSGS.length;
     $('#loadingText').textContent = LOAD_MSGS[_loadMsg];
   }, 3500);
-  // After 25s show a reassuring hint
   _loadTimeout = setTimeout(() => {
     $('#loadingHint').textContent = 'Great stories take a moment to tell. Hang tight!';
-    // After 90s show retry button
     _loadTimeout = setTimeout(() => {
       $('#loadingText').textContent = 'Taking longer than expected…';
       $('#retryBtn').style.display = '';
@@ -606,20 +624,18 @@ async function genBeat(heroAction){
 }
 
 // ─────────────────────────────────────────────
-// DISPLAY BEAT  (page turn + scroll unfurl)
+// DISPLAY BEAT  (page turn + burn unfurl)
 // ─────────────────────────────────────────────
 async function displayBeat(beat){
-  // Mood
   document.body.className = '';
   if(beat.mood) document.body.classList.add(`mood-${beat.mood}`);
   playMusicForMood(beat.mood);
 
-  // Header
   $('#beatLbl').textContent = `Chapter ${beat.beat_number || S.beatNumber}`;
   $('#moodLbl').textContent  = beat.mood || '';
   updateChapterDots(beat.beat_number || S.beatNumber);
 
-  // Kick off voice design for NEW characters BEFORE we start narrating
+  // Start voice design for new characters immediately (runs in background)
   if(beat.new_characters && Object.keys(beat.new_characters).length > 0){
     for(const [name, desc] of Object.entries(beat.new_characters)){
       if(!S.voiceMap[name] && !S.voiceDesignPromises[name]){
@@ -628,12 +644,14 @@ async function displayBeat(beat){
     }
   }
 
-  // PAGE TURN ANIMATION
+  // PAGE ROLL ANIMATION
   const bookBody = $('#bookBody');
   bookBody.classList.add('page-exiting');
-  await sleep(340);
+  await sleep(380);
   bookBody.classList.remove('page-exiting');
   $('#storyText').innerHTML = '';
+  // Remove any leftover burn lines from the previous beat
+  bookBody.querySelectorAll('.burn-line').forEach(el => el.remove());
   bookBody.scrollTop = 0;
   bookBody.classList.add('page-entering');
   await sleep(50);
@@ -646,7 +664,7 @@ async function displayBeat(beat){
   const paragraphs = [];
 
   for(const line of lines){
-    if(line.includes('[THE END]')) continue; // skip the tag line in display
+    if(line.includes('[THE END]')) continue;
     const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
     const p  = document.createElement('p');
     if(dm){
@@ -666,7 +684,7 @@ async function displayBeat(beat){
   // SFX in background
   if(beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(()=>{});
 
-  // Resolve voice IDs for each paragraph (may wait on voice design promises)
+  // Resolve voice IDs (may await voice design promises)
   async function resolveVoiceId(para){
     if(!para.speaker) return undefined;
     if(para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
@@ -678,7 +696,7 @@ async function displayBeat(beat){
     return vid;
   }
 
-  // Pre-fetch TTS for ALL paragraphs in parallel (big speed win)
+  // Pre-fetch TTS for all paragraphs in parallel
   const ttsPromises = paragraphs.map(async para => {
     try {
       const voiceId = await resolveVoiceId(para);
@@ -687,7 +705,7 @@ async function displayBeat(beat){
     } catch { return null; }
   });
 
-  // Play paragraphs in order as their audio becomes ready
+  // Play paragraphs in sequence with burn reveal
   for(let i = 0; i < paragraphs.length; i++){
     const para = paragraphs[i];
     const audioData = await ttsPromises[i];
@@ -701,23 +719,41 @@ async function displayBeat(beat){
     const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
     S.currentAudio = audio;
     const dur = await audioDur(audio);
+    const unfurlDur = Math.max(dur * 0.88, 0.5);
 
-    para.el.style.setProperty('--unfurl-dur', `${Math.max(dur * 0.9, 0.5)}s`);
+    // Set clip-path transition duration
+    para.el.style.setProperty('--unfurl-dur', `${unfurlDur}s`);
     para.el.classList.remove('para-pending');
     para.el.classList.add('para-unfurling');
 
+    // Inject burn line into the book-body (not inside the paragraph — so it's not clipped)
+    const burnEl = document.createElement('div');
+    burnEl.className = 'burn-line';
+    burnEl.style.setProperty('--burn-dur', `${unfurlDur}s`);
+    // Position at the top of this paragraph, then animate down its height
+    const paraTop = para.el.offsetTop;
+    const paraHeight = para.el.offsetHeight || 60;
+    burnEl.style.top = `${paraTop}px`;
+    burnEl.style.setProperty('--burn-travel', `${paraHeight}px`);
+    bookBody.appendChild(burnEl);
+
     await new Promise(resolve => {
-      audio.play().catch(() => {
+      const cleanup = () => {
         para.el.classList.replace('para-unfurling','para-done');
+        // Fade out the burn line
+        burnEl.style.transition = 'opacity 0.3s';
+        burnEl.style.opacity = '0';
+        setTimeout(() => burnEl.remove(), 350);
         resolve();
-      });
-      audio.onended = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
-      audio.onerror = () => { para.el.classList.replace('para-unfurling','para-done'); resolve(); };
+      };
+      audio.play().catch(() => { cleanup(); });
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
       bookBody.scrollTop = bookBody.scrollHeight;
     });
   }
 
-  // Check ending
+  // Ending check
   if(beat.is_ending || narrative.includes('[THE END]')){
     S.history.push({ beat, response:null });
     saveAdventure(beat);
@@ -725,17 +761,14 @@ async function displayBeat(beat){
     return;
   }
 
-  // Narrate the prompt (narrator or character in scene)
-  const promptTxt   = beat.prompt_to_hero || 'What do you do?';
+  // Narrate prompt
+  const promptTxt  = beat.prompt_to_hero || 'What do you do?';
   const speakersInBeat = beat.characters_present || [];
   const promptVoice    = speakersInBeat.length > 0 && S.voiceMap[speakersInBeat[0]] ? S.voiceMap[speakersInBeat[0]] : undefined;
-  const promptEmoji    = speakersInBeat.length > 0 ? '💬' : '📖';
 
-  $('#promptIcon').textContent  = promptEmoji;
-  $('#promptTxt').textContent   = promptTxt;
+  $('#promptTxt').textContent = promptTxt;
   $('#promptArea').classList.add('vis');
 
-  // Speak the prompt
   if(!S.muted){
     try {
       const promptAudio = await getTTS(promptTxt, promptVoice);
@@ -744,10 +777,8 @@ async function displayBeat(beat){
     } catch {}
   }
 
-  // Show suggestion chips if prompt has numbered options
   renderSuggestions(promptTxt);
 
-  // Show input controls
   if(S.useText){ $('#txtRow').classList.add('vis'); $('#micBtn').classList.remove('vis'); }
   else          { $('#micBtn').classList.add('vis'); $('#txtRow').classList.remove('vis'); }
 
@@ -758,7 +789,6 @@ async function displayBeat(beat){
 function renderSuggestions(promptText){
   const chips = $('#suggChips');
   chips.innerHTML = '';
-  // Look for numbered or lettered options: "1." "A." "a)" etc.
   const lines = promptText.split(/[.!?]\s+|\n/).filter(l => /^\s*[1-9A-Ca-c][.)]\s+\w/.test(l));
   if(lines.length < 2){ chips.classList.remove('vis'); return; }
   lines.forEach(line => {
@@ -788,7 +818,7 @@ function updateChapterDots(current){
 }
 
 // ─────────────────────────────────────────────
-// VOICE DESIGN  (per character, on the fly)
+// VOICE DESIGN
 // ─────────────────────────────────────────────
 async function designVoice(name, description){
   try {
@@ -797,7 +827,10 @@ async function designVoice(name, description){
       body: JSON.stringify({ characterName:name, description }),
     });
     const d = await r.json();
-    if(d.voiceId) S.voiceMap[name] = d.voiceId;
+    if(d.voiceId){
+      S.voiceMap[name] = d.voiceId;
+      console.log(`[client] Voice for ${name}: ${d.voiceId} (${d.method||'?'})`);
+    }
   } catch(err){
     console.warn('Voice design failed for', name, err);
   }
@@ -839,22 +872,19 @@ function audioDur(audio){
 }
 
 // ─────────────────────────────────────────────
-// BACKGROUND MUSIC  (mood-based loops)
-// /public/music/<mood>.mp3
+// BACKGROUND MUSIC
 // ─────────────────────────────────────────────
 function playMusicForMood(mood){
   if(!S.musicEnabled || !mood) return;
   if(S.currentMood === mood) return;
   S.currentMood = mood;
   const src = `/music/${mood}.mp3`;
-  // Check if file exists (cheap HEAD request)
   fetch(src, { method:'HEAD' }).then(r => {
     if(!r.ok) return;
     const newTrack = new Audio(src);
     newTrack.loop = true;
     newTrack.volume = 0;
     if(S.musicAudio){
-      // Crossfade: fade out old, fade in new
       const old = S.musicAudio;
       const fadeOut = setInterval(() => {
         if(old.volume > 0.03) old.volume = Math.max(0, old.volume - 0.03);
@@ -873,7 +903,7 @@ function playMusicForMood(mood){
 }
 
 // ─────────────────────────────────────────────
-// MUTE TOGGLE  (properly resumes audio)
+// MUTE TOGGLE
 // ─────────────────────────────────────────────
 $('#volBtn').onclick = () => {
   S.muted = !S.muted;
@@ -887,7 +917,6 @@ $('#volBtn').onclick = () => {
     if(S.sfxAudio)     S.sfxAudio.pause();
     if(S.musicAudio)   S.musicAudio.pause();
   } else {
-    // Resume whatever is paused
     if(S.currentAudio && S.currentAudio.paused && !S.currentAudio.ended) S.currentAudio.play().catch(()=>{});
     if(S.sfxAudio     && S.sfxAudio.paused     && !S.sfxAudio.ended)     S.sfxAudio.play().catch(()=>{});
     if(S.musicAudio   && S.musicAudio.paused   && !S.musicAudio.ended)   S.musicAudio.play().catch(()=>{});
@@ -908,7 +937,7 @@ $('#endBtn').onclick = () => {
 };
 
 // ─────────────────────────────────────────────
-// MIC  (tap-to-toggle: tap to start, tap to stop)
+// MIC
 // ─────────────────────────────────────────────
 const micBtn = $('#micBtn');
 micBtn.onclick = async () => {
@@ -928,11 +957,10 @@ async function startStoryRec(){
     S.isRecording = true;
     micBtn.classList.add('rec');
   } catch {
-    // Fall back to text input
     S.useText = true;
     $('#txtRow').classList.add('vis');
     micBtn.classList.remove('vis','rec');
-    $('#inputTog').textContent = '🎙️ speak';
+    $('#inputTog').textContent = 'use mic';
   }
 }
 
@@ -988,11 +1016,11 @@ $('#inputTog').onclick = () => {
   if(S.useText){
     $('#txtRow').classList.add('vis');
     micBtn.classList.remove('vis','rec');
-    $('#inputTog').textContent = '🎙️ speak';
+    $('#inputTog').textContent = 'use mic';
   } else {
     $('#txtRow').classList.remove('vis');
     micBtn.classList.add('vis');
-    $('#inputTog').textContent = '⌨️ type';
+    $('#inputTog').textContent = 'type instead';
   }
 };
 

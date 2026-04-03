@@ -4,7 +4,6 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync } from 'fs';
 
-// Load .env
 try {
   const envPath = join(dirname(fileURLToPath(import.meta.url)), '.env');
   const envContent = readFileSync(envPath, 'utf-8');
@@ -25,8 +24,73 @@ app.use(express.static(join(__dirname, 'public')));
 
 const EL = process.env.ELEVENLABS_API_KEY;
 const AK = process.env.ANTHROPIC_API_KEY;
-const NARRATOR = process.env.VOICE_NARRATOR || 'pNInz6obpgDQGcFmaJgB';
+
+// George: warm captivating storyteller — perfect narrator voice
+const NARRATOR = process.env.VOICE_NARRATOR || 'JBFqnCBsd6RMkjVDRZzb';
 const voiceCache = new Map();
+
+// ── Diverse voice pool for character assignment ──────────────────────
+const CHAR_VOICES = [
+  { id:'IKne3meq5aSn9XLyUdCD', tags:['male','young','energetic','confident','brave','hero'] },
+  { id:'SOYHLrjzK2X1ezoPC6cr', tags:['male','warrior','fierce','fighter','strong'] },
+  { id:'N2lVS1w4EtoT3dr4eOWO', tags:['male','trickster','husky','cunning','sly','rogue'] },
+  { id:'cgSgspJ2msm6clMCkdW9', tags:['female','playful','bright','warm','young','girl','cheerful'] },
+  { id:'FGY2WhTYpPnrIDTdsKH5', tags:['female','quirky','funny','enthusiastic','excited','creature'] },
+  { id:'EXAVITQu4vr4xnSDxMaL', tags:['female','mature','confident','wise','queen','leader'] },
+  { id:'Xb7hH8MSUJpSbSDYk0k2', tags:['female','british','clear','educated','posh','accent'] },
+  { id:'pFZP5JQG7iQjIQuC4Bku', tags:['female','british','velvety','elegant','mysterious'] },
+  { id:'eVItLK1UvXctxuaRV2Oq', tags:['female','villain','dark','evil','menacing','sinister','witch'] },
+  { id:'esy0r39YPLQjOczyOib8', tags:['female','villain','wicked','cruel','scheming'] },
+  { id:'qNkzaJoHLLdpvgh5tISm', tags:['male','villain','powerful','king','deep','dark','evil'] },
+  { id:'pqHfZKP75CvOlQylNhV4', tags:['old','wise','mature','elder','sage','grandfather','balanced'] },
+  { id:'uVKHymY7OYMd6OailpG5', tags:['old','gnarly','wizard','ancient','gruff','weathered'] },
+  { id:'onwK4e9ZLuTAKqWW03F9', tags:['male','british','steady','broadcaster','posh','accent'] },
+  { id:'nPczCjzI2devNBz1zQrb', tags:['male','deep','comforting','resonant','calm','gentle'] },
+  { id:'bIHbv24MWmeRgasZH58o', tags:['male','relaxed','optimist','friendly','warm','laid-back'] },
+  { id:'TX3LPaxmHKxFdv7VOQHJ', tags:['male','young','energetic','upbeat','enthusiastic','fast'] },
+  { id:'cjVigY5qzO86Huf0OWal', tags:['male','smooth','trustworthy','charming','merchant','noble'] },
+  { id:'hpp4J3VqNfWAUOO0d1Us', tags:['female','professional','bright','warm','helpful','kind'] },
+  { id:'XrExE9yKIg1WjnnlVkGX', tags:['female','knowledgeable','professional','scholarly','teacher'] },
+];
+
+function assignVoice(description) {
+  const desc = (description || '').toLowerCase();
+  const used = new Set(voiceCache.values());
+
+  const isFemale = /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden)\b/.test(desc);
+  const isMale   = /\b(male|boy|man|he|his|king|prince|wizard|knight|duke|lord|guard|soldier)\b/.test(desc);
+  const isVillain= /\b(villain|evil|wicked|sinister|dark|corrupt|menacing|cruel|scheming|treacherous)\b/.test(desc);
+  const isOld    = /\b(old|ancient|elderly|elder|aged|wise|sage|grandfather|grandmother|wrinkled|weathered)\b/.test(desc);
+  const isBritish= /\b(british|english|posh|uk|cockney|queen'?s english)\b/.test(desc);
+  const isCreature=/\b(creature|animal|beast|monster|tiny|small|little|squeaky|high.pitched|child.like|goblin|fairy|sprite|imp|gnome)\b/.test(desc);
+  const isYoung  = /\b(young|child|kid|teenage|youthful|energetic|excited|fast)\b/.test(desc);
+
+  let best = null, bestScore = -Infinity;
+  for (const v of CHAR_VOICES) {
+    if (used.has(v.id)) continue;
+    let score = 0;
+    for (const tag of v.tags) {
+      if (desc.includes(tag)) score += 2;
+    }
+    if (isFemale  && v.tags.includes('female'))  score += 5;
+    if (isMale    && v.tags.includes('male'))     score += 5;
+    if (isVillain && v.tags.includes('villain'))  score += 6;
+    if (isOld     && v.tags.includes('old'))      score += 6;
+    if (isBritish && v.tags.includes('british'))  score += 4;
+    if (isCreature&& v.tags.includes('quirky'))   score += 3;
+    if (isYoung   && v.tags.includes('young'))    score += 3;
+    if (score > bestScore) { bestScore = score; best = v.id; }
+  }
+
+  if (!best) {
+    // All voices used — pick by cycle, prioritising gender match
+    const pool = CHAR_VOICES.filter(v => isFemale ? v.tags.includes('female') : isMale ? v.tags.includes('male') : true);
+    const arr = pool.length > 0 ? pool : CHAR_VOICES;
+    best = arr[voiceCache.size % arr.length].id;
+  }
+
+  return best;
+}
 
 // ── System Prompt ───────────────────────────────────────────────────
 function sysPrompt(name, age, theme) {
@@ -111,42 +175,51 @@ app.post('/spellbound-api/story', async (req, res) => {
 });
 
 // ── Voice Design ────────────────────────────────────────────────────
+// Strategy: try ElevenLabs text-to-voice (requires Creator+ plan),
+// fall back to smart pool assignment from diverse built-in voices.
 app.post('/spellbound-api/voice-design', async (req, res) => {
   try {
     const { characterName, description } = req.body;
+    if (!characterName) return res.status(400).json({ error: 'Missing characterName' });
+
     if (voiceCache.has(characterName)) return res.json({ voiceId: voiceCache.get(characterName), cached: true });
 
-    // Generate previews
-    const pr = await fetch('https://api.elevenlabs.io/v1/text-to-voice/create-previews', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'xi-api-key': EL },
-      body: JSON.stringify({
-        voice_description: description,
-        text: 'Hello there, brave adventurer! I have been waiting for someone like you. This is going to be quite the journey, I can feel it.',
-        auto_generate_text: false,
-      }),
-    });
-    if (!pr.ok) { const e = await pr.text(); console.error('VD preview err:', pr.status, e); return res.status(500).json({ error: 'Voice Design failed', details: e }); }
-    const pd = await pr.json();
-    const previews = pd.previews || [];
-    if (!previews.length) return res.status(500).json({ error: 'No previews' });
-
-    const gvid = previews[0].generated_voice_id;
-
-    // Save to library
-    const cr = await fetch('https://api.elevenlabs.io/v1/text-to-voice/create-voice', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'xi-api-key': EL },
-      body: JSON.stringify({ voice_name: `SB_${characterName}_${Date.now()}`, voice_description: description, generated_voice_id: gvid, labels: { source: 'spellbound', character: characterName } }),
-    });
-    if (!cr.ok) {
-      // Fallback: use generated_voice_id directly
-      voiceCache.set(characterName, gvid);
-      return res.json({ voiceId: gvid, saved: false });
+    // Attempt generative voice design (premium feature)
+    try {
+      const sampleText = 'Hello there, brave adventurer! I have been waiting for someone like you to arrive. This is going to be quite the journey ahead, and I can already feel the excitement brewing! Are you ready for what comes next?';
+      const pr = await fetch('https://api.elevenlabs.io/v1/text-to-voice/create-previews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'xi-api-key': EL },
+        body: JSON.stringify({ voice_description: description, text: sampleText, auto_generate_text: false }),
+      });
+      if (pr.ok) {
+        const pd = await pr.json();
+        const gvid = pd.previews?.[0]?.generated_voice_id;
+        if (gvid) {
+          const cr = await fetch('https://api.elevenlabs.io/v1/text-to-voice/create-voice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'xi-api-key': EL },
+            body: JSON.stringify({ voice_name: `SB_${characterName}_${Date.now()}`, voice_description: description, generated_voice_id: gvid, labels: { source: 'spellbound', character: characterName } }),
+          });
+          if (cr.ok) {
+            const vd = await cr.json();
+            if (vd.voice_id) {
+              voiceCache.set(characterName, vd.voice_id);
+              console.log(`[voice] Designed voice for ${characterName}: ${vd.voice_id}`);
+              return res.json({ voiceId: vd.voice_id, method: 'designed' });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.log(`[voice] Design unavailable (${e.message}), using pool`);
     }
-    const vd = await cr.json();
-    voiceCache.set(characterName, vd.voice_id);
-    res.json({ voiceId: vd.voice_id, saved: true });
+
+    // Fallback: smart pool assignment
+    const voiceId = assignVoice(description);
+    voiceCache.set(characterName, voiceId);
+    console.log(`[voice] Assigned pool voice for ${characterName}: ${voiceId}`);
+    res.json({ voiceId, method: 'pool' });
   } catch (err) { console.error(err); res.status(500).json({ error: err.message }); }
 });
 
@@ -179,10 +252,15 @@ app.post('/spellbound-api/voice-clone', async (req, res) => {
 app.post('/spellbound-api/tts', async (req, res) => {
   try {
     const { text, voiceId } = req.body;
-    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId || NARRATOR}`, {
+    const vid = voiceId || NARRATOR;
+    const isNarrator = vid === NARRATOR;
+    const settings = isNarrator
+      ? { stability: 0.42, similarity_boost: 0.82, style: 0.35, use_speaker_boost: true }
+      : { stability: 0.55, similarity_boost: 0.78, style: 0.4, use_speaker_boost: true };
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'xi-api-key': EL, Accept: 'audio/mpeg' },
-      body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', voice_settings: { stability: 0.55, similarity_boost: 0.8, style: 0.45 } }),
+      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: settings }),
     });
     if (!r.ok) { const e = await r.text(); return res.status(500).json({ error: 'TTS failed', details: e }); }
     const b = await r.arrayBuffer();
@@ -233,4 +311,4 @@ app.get('/spellbound-api/voices', (req, res) => res.json({ narrator: NARRATOR, d
 app.get('*', (req, res) => res.sendFile(join(__dirname, 'public', 'index.html')));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => console.log(`Spellbound :${PORT} | EL:${EL ? 'OK' : 'MISSING'} AK:${AK ? 'OK' : 'MISSING'}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`Spellbound :${PORT} | EL:${EL ? 'OK' : 'MISSING'} AK:${AK ? 'OK' : 'MISSING'} | Narrator:${NARRATOR}`));
