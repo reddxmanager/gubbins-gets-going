@@ -143,24 +143,56 @@
     .dialogue{font-style:italic;position:relative;padding-left:1rem;border-left:3px solid var(--gold);margin:0.7rem 0;text-indent:0 !important}
     .dialogue .spk{font-style:normal;font-weight:700;color:var(--ruby);font-variant:small-caps}
 
-    /* ── Word-by-word fire reveal ── */
-    /* Paragraphs start hidden; words ignite one by one */
+    /* ── Line-by-line fire reveal ── */
     .para-pending{visibility:hidden}
     .para-unfurling,.para-done{visibility:visible}
 
-    /* Each word starts invisible, ignites with orange burst → dark ink */
-    .burn-word{opacity:0;display:inline}
-    @keyframes word-ignite{
-      0%  {opacity:0;color:#ffcc44;text-shadow:0 0 18px rgba(255,200,60,1),0 0 6px rgba(255,140,30,0.9);filter:brightness(2)}
-      8%  {opacity:1;color:#e8620a;text-shadow:0 0 12px rgba(232,98,10,0.95),0 0 4px rgba(255,160,50,0.8);filter:brightness(1.5)}
-      35% {color:#7a2e05;text-shadow:0 0 5px rgba(150,60,10,0.35);filter:brightness(1.1)}
-      100%{opacity:1;color:var(--ink);text-shadow:none;filter:brightness(1)}
+    /* Fire bar — sweeps left→right over each text line */
+    .fire-bar{
+      position:absolute;
+      pointer-events:none;
+      z-index:8;
+      transform-origin:left center;
+      border-radius:1px;
+      background:linear-gradient(90deg,
+        rgba(180,60,10,0.05) 0%,
+        rgba(232,98,10,0.55) 18%,
+        rgba(255,155,30,1)   48%,
+        rgba(255,225,100,1)  72%,
+        rgba(255,255,220,0.95) 86%,
+        rgba(255,230,140,0.45) 100%
+      );
+      filter:blur(1.3px);
+      box-shadow:
+        0 0 26px rgba(255,145,30,1),
+        0 0 10px rgba(255,215,55,0.85),
+        0 -3px 14px rgba(200,80,10,0.65),
+        0  2px 10px rgba(200,80,10,0.4);
+      animation:fire-bar-sweep var(--sweep-dur,0.5s) cubic-bezier(0.15,0,0.6,1) forwards;
     }
-    .burn-word.ignited{animation:word-ignite 0.55s ease-out forwards}
+    @keyframes fire-bar-sweep{
+      from{transform:scaleX(0)}
+      to  {transform:scaleX(1)}
+    }
 
-    /* Speaker label in dialogue — appears immediately, not wrapped */
-    .spk-reveal{opacity:0;animation:spk-appear 0.2s ease-out forwards}
-    @keyframes spk-appear{to{opacity:1}}
+    /* Warm amber overlay per line — fades behind the bar */
+    .line-warm{
+      position:absolute;
+      pointer-events:none;
+      z-index:6;
+      background:linear-gradient(90deg,
+        rgba(255,190,60,0.0)  0%,
+        rgba(255,175,40,0.3)  35%,
+        rgba(255,195,70,0.55) 75%,
+        rgba(255,215,90,0.65) 100%
+      );
+      animation:line-warm-fade var(--warm-dur,0.7s) ease-out forwards;
+    }
+    @keyframes line-warm-fade{
+      0%  {opacity:1}
+      55% {opacity:0.55}
+      100%{opacity:0}
+    }
 
     /* Ember sparks */
     .ember{
@@ -171,7 +203,7 @@
       box-shadow:0 0 5px rgba(255,200,50,0.9);
       pointer-events:none;
       z-index:9;
-      animation:ember-drift 0.65s ease-out forwards;
+      animation:ember-drift 0.7s ease-out forwards;
     }
     @keyframes ember-drift{
       0%  {transform:translate(0,0) scale(1);opacity:1}
@@ -425,6 +457,7 @@ const S = {
   heroName:'', age:0, theme:'', beatNumber:0,
   history:[],
   heroVoiceId:null,
+  heroFallbackVoice:null, // set from server /voices endpoint at startup
   voiceMap:{},
   voiceDesignPromises:{},
   muted:false,
@@ -438,6 +471,14 @@ const S = {
   currentMood:null,
   musicEnabled:true,
 };
+
+// Fetch hero fallback voice from server at startup
+(async () => {
+  try {
+    const r = await fetch('/spellbound-api/voices');
+    if(r.ok){ const d = await r.json(); if(d.heroFallback) S.heroFallbackVoice = d.heroFallback; }
+  } catch {}
+})();
 
 // ─────────────────────────────────────────────
 // LIBRARY COUNT
@@ -660,8 +701,8 @@ async function displayBeat(beat){
   await sleep(380);
   bookBody.classList.remove('page-exiting');
   $('#storyText').innerHTML = '';
-  // Remove any leftover burn lines from the previous beat
-  bookBody.querySelectorAll('.burn-line').forEach(el => el.remove());
+  // Remove any leftover fire/warm overlays from the previous beat
+  bookBody.querySelectorAll('.fire-bar,.line-warm,.ember').forEach(el => el.remove());
   bookBody.scrollTop = 0;
   bookBody.classList.add('page-entering');
   await sleep(50);
@@ -694,7 +735,7 @@ async function displayBeat(beat){
   // SFX in background
   if(beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(()=>{});
 
-  // Resolve voice IDs — all keys are stored lowercase to avoid case mismatches (GIRL vs Girl)
+  // Resolve voice IDs — all keys stored lowercase to prevent case mismatches
   async function resolveVoiceId(para){
     if(!para.speaker) return undefined;
     if(para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
@@ -711,66 +752,45 @@ async function displayBeat(beat){
   const ttsPromises = paragraphs.map(async para => {
     try {
       const voiceId = await resolveVoiceId(para);
-      const audioData = await getTTS(para.text, voiceId);
-      return audioData;
+      return await getTTS(para.text, voiceId);
     } catch { return null; }
   });
 
-  // Play paragraphs in sequence with word-by-word fire reveal
+  // Play paragraphs in sequence with line-by-line fire reveal
   for(let i = 0; i < paragraphs.length; i++){
     const para = paragraphs[i];
     const audioData = await ttsPromises[i];
 
-    // Wrap words for fire ignition (skips .spk speaker labels)
-    wrapWordsForBurn(para.el);
-    // Make speaker label appear immediately with a soft flash
-    const spk = para.el.querySelector('.spk');
-    if(spk){ spk.style.opacity='0'; spk.classList.add('spk-reveal'); }
-
     if(S.muted || !audioData){
       para.el.classList.remove('para-pending');
       para.el.classList.add('para-done');
-      para.el.querySelectorAll('.burn-word').forEach(w => { w.style.animation='none'; w.style.opacity='1'; w.style.color=''; });
       continue;
     }
 
     const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
     S.currentAudio = audio;
     const dur = await audioDur(audio);
-    const unfurlDur = Math.max(dur * 0.92, 0.5);
+    const unfurlDur = Math.max(dur * 0.9, 0.6);
 
-    para.el.classList.remove('para-pending');
-    para.el.classList.add('para-unfurling');
-
-    // Schedule word ignitions evenly across audio duration
-    const words = Array.from(para.el.querySelectorAll('.burn-word'));
-    const ignitionTimers = [];
-    words.forEach((word, idx) => {
-      const delay = words.length > 1 ? (idx / (words.length - 1)) * unfurlDur * 1000 : 0;
-      ignitionTimers.push(setTimeout(() => {
-        word.classList.add('ignited');
-        spawnEmbers(word, bookBody);
-      }, delay));
-    });
+    // Line-by-line fire reveal runs in parallel with audio playback
+    const revealPromise = revealWithLineFire(para.el, unfurlDur, bookBody);
 
     await new Promise(resolve => {
       const cleanup = () => {
-        ignitionTimers.forEach(t => clearTimeout(t));
-        words.forEach(w => {
-          if(!w.classList.contains('ignited')){
-            w.style.animation = 'none';
-            w.style.opacity   = '1';
-            w.style.color     = '';
-          }
-        });
-        para.el.classList.replace('para-unfurling','para-done');
+        para.el.style.clipPath = 'none';
+        para.el.classList.remove('para-unfurling');
+        para.el.classList.add('para-done');
+        // Clear any lingering fire/warm elements
+        bookBody.querySelectorAll('.fire-bar,.line-warm').forEach(el => el.remove());
         resolve();
       };
-      audio.play().catch(() => { cleanup(); });
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
+      audio.play().catch(() => { revealPromise.catch(()=>{}); cleanup(); });
+      audio.onended  = cleanup;
+      audio.onerror  = cleanup;
       bookBody.scrollTop = bookBody.scrollHeight;
     });
+
+    await revealPromise.catch(()=>{});
   }
 
   // Ending check
@@ -781,10 +801,10 @@ async function displayBeat(beat){
     return;
   }
 
-  // Narrate prompt
+  // Narrate prompt (use first present character's voice if available)
   const promptTxt  = beat.prompt_to_hero || 'What do you do?';
   const speakersInBeat = beat.characters_present || [];
-  const promptVoice    = speakersInBeat.length > 0 && S.voiceMap[speakersInBeat[0]] ? S.voiceMap[speakersInBeat[0]] : undefined;
+  const promptVoice    = speakersInBeat.length > 0 && S.voiceMap[speakersInBeat[0].toLowerCase()] ? S.voiceMap[speakersInBeat[0].toLowerCase()] : undefined;
 
   $('#promptTxt').textContent = promptTxt;
   $('#promptArea').classList.add('vis');
@@ -838,51 +858,120 @@ function updateChapterDots(current){
 }
 
 // ─────────────────────────────────────────────
-// WORD BURN HELPERS
+// LINE-BY-LINE FIRE REVEAL HELPERS
 // ─────────────────────────────────────────────
 
-// Wraps each word in a .burn-word span for ignition animations.
-// Skips .spk speaker labels so their colour/style is preserved.
-function wrapWordsForBurn(el){
-  function processNode(node){
-    if(node.nodeType === Node.TEXT_NODE && node.textContent.trim()){
-      if(node.parentElement && node.parentElement.classList.contains('spk')) return;
-      const parts = node.textContent.split(/(\s+)/);
-      const frag  = document.createDocumentFragment();
-      parts.forEach(part => {
-        if(/^\s+$/.test(part) || !part){ frag.appendChild(document.createTextNode(part)); return; }
-        const span = document.createElement('span');
-        span.className = 'burn-word';
-        span.textContent = part;
-        frag.appendChild(span);
-      });
-      node.parentNode.replaceChild(frag, node);
-    } else if(node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('spk')){
-      Array.from(node.childNodes).forEach(child => processNode(child));
+// Detect rendered text lines in an element using Range client rects.
+// Returns array of { top, bottom, left, right } in viewport coordinates.
+function getLineRects(el) {
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const raw = Array.from(range.getClientRects()).filter(r => r.width > 1 && r.height > 1);
+    const lines = [];
+    for (const r of raw) {
+      const last = lines[lines.length - 1];
+      // Merge rects within 4px vertically — same rendered line
+      if (last && Math.abs(r.top - last._top) < 4) {
+        last.right  = Math.max(last.right,  r.right);
+        last.bottom = Math.max(last.bottom, r.bottom);
+      } else {
+        lines.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, _top: r.top });
+      }
     }
-  }
-  Array.from(el.childNodes).forEach(child => processNode(child));
+    return lines;
+  } catch { return []; }
 }
 
-// Spawn 2-3 tiny ember sparks from a word element
-function spawnEmbers(wordEl, container){
-  const wRect = wordEl.getBoundingClientRect();
-  const cRect = container.getBoundingClientRect();
-  const baseX = wRect.left - cRect.left + wRect.width * 0.5;
-  const baseY = wRect.top  - cRect.top  + container.scrollTop;
-  const count = 2 + Math.floor(Math.random() * 2);
-  for(let i = 0; i < count; i++){
-    const e = document.createElement('div');
-    e.className = 'ember';
-    const vx = (Math.random() - 0.5) * 36;
-    const vy = -(12 + Math.random() * 28);
-    const x  = baseX + (Math.random() - 0.5) * wRect.width * 0.8;
-    e.style.cssText = `left:${x}px;top:${baseY}px;animation-delay:${Math.random()*0.12}s`;
-    e.style.setProperty('--vx', `${vx}px`);
-    e.style.setProperty('--vy', `${vy}px`);
-    container.appendChild(e);
-    setTimeout(() => e.remove(), 800);
+// Spawn a single ember at absolute position within container
+function spawnEmberAt(x, y, container) {
+  const e = document.createElement('div');
+  e.className = 'ember';
+  const vx = (Math.random() - 0.5) * 22;
+  const vy = -(9 + Math.random() * 22);
+  e.style.cssText = `left:${x}px;top:${y - 3}px;animation-delay:${(Math.random()*0.08).toFixed(3)}s`;
+  e.style.setProperty('--vx', `${vx}px`);
+  e.style.setProperty('--vy', `${vy}px`);
+  container.appendChild(e);
+  setTimeout(() => e.remove(), 780);
+}
+
+// Reveal a paragraph line by line with a fire sweep.
+// unfurlDur — total reveal time in seconds (synced to audio length).
+async function revealWithLineFire(paraEl, unfurlDur, bookBody) {
+  paraEl.classList.remove('para-pending');
+  paraEl.classList.add('para-unfurling');
+
+  // Let the browser lay out the paragraph before measuring
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  const lines    = getLineRects(paraEl);
+  if (!lines.length) { paraEl.classList.replace('para-unfurling','para-done'); return; }
+
+  const paraRect = paraEl.getBoundingClientRect();
+  const bodyRect = bookBody.getBoundingClientRect();
+  const paraH    = paraEl.offsetHeight;
+  const lineDur  = unfurlDur / lines.length; // seconds per line
+
+  // Start fully clipped; each line is revealed in turn
+  paraEl.style.clipPath = `inset(0 0 100% 0)`;
+
+  for (let i = 0; i < lines.length; i++) {
+    if (!paraEl.isConnected) break; // paragraph was cleared (beat changed)
+    const line = lines[i];
+
+    // Reveal up to this line's bottom
+    const revealedBottom = line.bottom - paraRect.top;
+    const clipRem = Math.max(0, paraH - revealedBottom - 2);
+    paraEl.style.clipPath = `inset(0 0 ${clipRem}px 0)`;
+
+    // Fire bar coordinates relative to bookBody (accounts for scroll)
+    const barLeft   = line.left   - bodyRect.left;
+    const barTop    = line.top    - bodyRect.top + bookBody.scrollTop;
+    const barWidth  = line.right  - line.left;
+    const barHeight = line.bottom - line.top;
+
+    // Create fire bar
+    const bar = document.createElement('div');
+    bar.className = 'fire-bar';
+    bar.style.cssText = `left:${barLeft}px;top:${barTop - 1}px;width:${barWidth}px;height:${barHeight + 2}px;--sweep-dur:${(lineDur * 0.82).toFixed(3)}s`;
+    bookBody.appendChild(bar);
+
+    // Create warm amber overlay behind the bar
+    const warm = document.createElement('div');
+    warm.className = 'line-warm';
+    warm.style.cssText = `left:${barLeft}px;top:${barTop}px;width:${barWidth}px;height:${barHeight}px;--warm-dur:${(lineDur * 0.95).toFixed(3)}s`;
+    bookBody.appendChild(warm);
+
+    // Spawn embers progressively as the bar sweeps
+    const lineStartTime = performance.now();
+    const sweepDurMs    = lineDur * 0.82 * 1000;
+    let lastEmberX = barLeft - 20;
+    let rafId;
+
+    const emitEmbers = () => {
+      const elapsed  = performance.now() - lineStartTime;
+      const progress = Math.min(elapsed / sweepDurMs, 1);
+      const curX     = barLeft + barWidth * progress;
+      if (curX - lastEmberX > 11) {
+        lastEmberX = curX;
+        spawnEmberAt(curX, barTop + barHeight * 0.35, bookBody);
+      }
+      if (progress < 1) rafId = requestAnimationFrame(emitEmbers);
+    };
+    requestAnimationFrame(emitEmbers);
+
+    await sleep(lineDur * 1000);
+
+    cancelAnimationFrame(rafId);
+    bar.style.transition = 'opacity 0.14s';
+    bar.style.opacity = '0';
+    setTimeout(() => { bar.remove(); warm.remove(); }, 180);
   }
+
+  // Fully revealed — remove clip mask
+  paraEl.style.clipPath = 'none';
+  paraEl.classList.replace('para-unfurling','para-done');
 }
 
 // ─────────────────────────────────────────────
@@ -1122,7 +1211,29 @@ async function continueStory(heroText){
   }, 3500);
 
   try {
-    const beat = await genBeat(heroText);
+    // Start next beat generation immediately (runs in background while hero voice plays)
+    const beatPromise = genBeat(heroText);
+
+    // Play hero's response in their own voice (from chapter 2 onwards)
+    if(S.beatNumber >= 2 && !S.muted){
+      const heroVid = S.heroVoiceId || S.heroFallbackVoice;
+      if(heroVid){
+        try {
+          const heroAudio = await getTTS(heroText, heroVid);
+          if(heroAudio){
+            const ha = new Audio(`data:audio/mpeg;base64,${heroAudio}`);
+            S.currentAudio = ha;
+            await new Promise(resolve => {
+              ha.onended = resolve;
+              ha.onerror = resolve;
+              ha.play().catch(resolve);
+            });
+          }
+        } catch(e){ console.warn('[hero voice]', e.message); }
+      }
+    }
+
+    const beat = await beatPromise;
     clearInterval(procCycle);
     hideProc();
     await displayBeat(beat);
