@@ -76,7 +76,7 @@ function contPrompt(name, action, num) {
 }
 
 // ── Story ───────────────────────────────────────────────────────────
-app.post('/api/story', async (req, res) => {
+app.post('/spellbound-api/story', async (req, res) => {
   try {
     const { heroName, age, theme, history, heroAction, beatNumber } = req.body;
     const msgs = [];
@@ -105,7 +105,7 @@ app.post('/api/story', async (req, res) => {
 });
 
 // ── Voice Design ────────────────────────────────────────────────────
-app.post('/api/voice-design', async (req, res) => {
+app.post('/spellbound-api/voice-design', async (req, res) => {
   try {
     const { characterName, description } = req.body;
     if (voiceCache.has(characterName)) return res.json({ voiceId: voiceCache.get(characterName), cached: true });
@@ -145,7 +145,7 @@ app.post('/api/voice-design', async (req, res) => {
 });
 
 // ── Voice Clone (IVC) ───────────────────────────────────────────────
-app.post('/api/voice-clone', async (req, res) => {
+app.post('/spellbound-api/voice-clone', async (req, res) => {
   try {
     const { audio, mimeType, heroName } = req.body;
     const buf = Buffer.from(audio, 'base64');
@@ -170,7 +170,7 @@ app.post('/api/voice-clone', async (req, res) => {
 });
 
 // ── TTS ─────────────────────────────────────────────────────────────
-app.post('/api/tts', async (req, res) => {
+app.post('/spellbound-api/tts', async (req, res) => {
   try {
     const { text, voiceId } = req.body;
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId || NARRATOR}`, {
@@ -185,7 +185,7 @@ app.post('/api/tts', async (req, res) => {
 });
 
 // ── STT (Scribe v2) ────────────────────────────────────────────────
-app.post('/api/stt', async (req, res) => {
+app.post('/spellbound-api/stt', async (req, res) => {
   try {
     const { audio, mimeType } = req.body;
     const buf = Buffer.from(audio, 'base64');
@@ -209,7 +209,7 @@ app.post('/api/stt', async (req, res) => {
 });
 
 // ── SFX ─────────────────────────────────────────────────────────────
-app.post('/api/sfx', async (req, res) => {
+app.post('/spellbound-api/sfx', async (req, res) => {
   try {
     const { prompt, duration } = req.body;
     const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
@@ -223,7 +223,7 @@ app.post('/api/sfx', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.get('/api/voices', (req, res) => res.json({ narrator: NARRATOR, designed: Object.fromEntries(voiceCache) }));
+app.get('/spellbound-api/voices', (req, res) => res.json({ narrator: NARRATOR, designed: Object.fromEntries(voiceCache) }));
 app.get('*', (req, res) => res.sendFile(join(__dirname, 'public', 'index.html')));
 
 const PORT = process.env.PORT || 3000;

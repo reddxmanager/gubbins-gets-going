@@ -469,7 +469,7 @@ $('#cloneBtn').onclick = async () => {
       reader.onloadend = async () => {
         const b64 = reader.result.split(',')[1];
         try {
-          const r = await fetch('/api/voice-clone', {
+          const r = await fetch('/spellbound-api/voice-clone', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ audio: b64, mimeType: cloneRecorder.mimeType, heroName: $('#inName').value.trim() }),
           });
@@ -526,7 +526,7 @@ async function startAdventure() {
 // STORY ENGINE
 // ═══════════════════════════════════════════════════════════════════
 async function genBeat(heroAction) {
-  const r = await fetch('/api/story', {
+  const r = await fetch('/spellbound-api/story', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ heroName: S.heroName, age: S.age, theme: S.theme, history: S.history, heroAction, beatNumber: S.beatNumber }),
   });
@@ -666,7 +666,7 @@ function updateChapterDots(current) {
 // ═══════════════════════════════════════════════════════════════════
 async function designVoice(name, description) {
   try {
-    const r = await fetch('/api/voice-design', {
+    const r = await fetch('/spellbound-api/voice-design', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ characterName: name, description }),
     });
@@ -681,7 +681,7 @@ async function designVoice(name, description) {
 // AUDIO HELPERS
 // ═══════════════════════════════════════════════════════════════════
 async function getTTS(text, voiceId) {
-  const r = await fetch('/api/tts', {
+  const r = await fetch('/spellbound-api/tts', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, voiceId }),
   });
@@ -690,7 +690,7 @@ async function getTTS(text, voiceId) {
 }
 
 async function playSFX(prompt) {
-  const r = await fetch('/api/sfx', {
+  const r = await fetch('/spellbound-api/sfx', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt, duration: 10 }),
   });
@@ -767,7 +767,7 @@ async function handleResponse(audioB64, mimeType) {
   let heroText = '';
   if (audioB64) {
     try {
-      const r = await fetch('/api/stt', {
+      const r = await fetch('/spellbound-api/stt', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ audio: audioB64, mimeType }),
       });
