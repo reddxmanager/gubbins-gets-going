@@ -444,7 +444,7 @@ function resetOnboarding(){
 
 function goStep(n){
   document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
-  document.querySelector(`[data-step="${n}"]`).classList.add('active');
+  document.querySelector(`.step[data-step="${n}"]`).classList.add('active');
   document.querySelectorAll('.step-dot').forEach((d,i) => {
     d.classList.remove('active','done');
     if(i < n) d.classList.add('done');
