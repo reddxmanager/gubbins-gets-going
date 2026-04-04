@@ -911,17 +911,19 @@ function spawnEmberAt(x, y, container) {
 // Wrap every character in a paragraph in a fire-animation span.
 // Spaces become text nodes so word-wrap continues to work.
 // isDropCap: add .drop-cap class to the very first character.
+// Returns array of { span, delay } for ember targeting.
 function wrapCharsWithFire(paraEl, unfurlDur, isDropCap) {
-  const charAnimDur = 0.65; // seconds each char glows
-  const isDialogue  = paraEl.classList.contains('dialogue');
+  const charAnimDur  = 0.65; // seconds each char glows
+  const isDialogue   = paraEl.classList.contains('dialogue');
+  const ignitionSpans = []; // { span, delay } — non-space chars in order
 
   if (isDialogue) {
     // Preserve <span class="spk"> — only wrap the text node(s) that follow it
     const rawTextNodes = [...paraEl.childNodes].filter(n => n.nodeType === Node.TEXT_NODE);
     const combinedText = rawTextNodes.map(n => n.textContent).join('');
     for (const tn of rawTextNodes) paraEl.removeChild(tn);
-    const chars  = [...combinedText]; // spread handles multibyte chars
-    const frag   = document.createDocumentFragment();
+    const chars = [...combinedText];
+    const frag  = document.createDocumentFragment();
     chars.forEach((ch, i) => {
       if (ch === ' ') { frag.appendChild(document.createTextNode(' ')); return; }
       const s = document.createElement('span');
@@ -930,6 +932,7 @@ function wrapCharsWithFire(paraEl, unfurlDur, isDropCap) {
       s.style.cssText = `--dl:${delay.toFixed(3)}s;--cd:${charAnimDur}s`;
       s.textContent   = ch;
       frag.appendChild(s);
+      ignitionSpans.push({ span: s, delay });
     });
     paraEl.appendChild(frag);
   } else {
@@ -947,9 +950,12 @@ function wrapCharsWithFire(paraEl, unfurlDur, isDropCap) {
       s.textContent   = ch;
       if (i === 0 && isDropCap) s.classList.add('drop-cap');
       frag.appendChild(s);
+      ignitionSpans.push({ span: s, delay });
     });
     paraEl.appendChild(frag);
   }
+
+  return ignitionSpans;
 }
 
 // Reveal a paragraph character by character — each letter ignites like fire.
@@ -969,8 +975,8 @@ async function revealWithLineFire(paraEl, unfurlDur, bookBody) {
     : null;
   const isDropCap = !paraEl.classList.contains('dialogue') && paraEl === firstNarrationPara;
 
-  // Wrap characters with staggered fire animation
-  wrapCharsWithFire(paraEl, unfurlDur, isDropCap);
+  // Wrap characters with staggered fire animation; get back span list for ember targeting
+  const ignitionSpans = wrapCharsWithFire(paraEl, unfurlDur, isDropCap);
 
   // After animation settles, colour the drop-cap to gold
   if (isDropCap) {
@@ -978,20 +984,25 @@ async function revealWithLineFire(paraEl, unfurlDur, bookBody) {
     if (dc) setTimeout(() => { if (dc.isConnected) dc.style.color = 'var(--gold)'; }, (unfurlDur + 0.85) * 1000);
   }
 
-  // Measure paragraph for ember spawning
-  const paraRect  = paraEl.getBoundingClientRect();
-  const bodyRect  = bookBody.getBoundingClientRect();
-  const paraLeft  = paraRect.left - bodyRect.left + 4;
-  const paraTop   = paraRect.top  - bodyRect.top + bookBody.scrollTop;
-  const paraW     = Math.max(paraEl.offsetWidth  - 8, 10);
-  const paraH     = Math.max(paraEl.offsetHeight - 4, 10);
-  const totalMs   = unfurlDur * 1000;
+  const totalMs = unfurlDur * 1000;
+  const startMs = performance.now();
 
-  // Spawn embers throughout the paragraph as characters ignite
+  // Spawn embers precisely at whichever characters are currently in their fire-flash window
   const emberIval = setInterval(() => {
     if (!paraEl.isConnected) { clearInterval(emberIval); return; }
-    const ex = paraLeft + Math.random() * paraW;
-    const ey = paraTop  + Math.random() * paraH;
+    const elapsedSec = (performance.now() - startMs) / 1000;
+    // Characters whose ignition delay has just passed (within a 0.18s bright-flash window)
+    const active = ignitionSpans.filter(({ delay }) => {
+      const t = elapsedSec - delay;
+      return t >= 0 && t <= 0.18;
+    });
+    if (active.length === 0) return;
+    const { span } = active[Math.floor(Math.random() * active.length)];
+    if (!span.isConnected) return;
+    const sRect   = span.getBoundingClientRect();
+    const bRect   = bookBody.getBoundingClientRect();
+    const ex = sRect.left - bRect.left + sRect.width  * 0.5 + (Math.random() - 0.5) * 6;
+    const ey = sRect.top  - bRect.top  + bookBody.scrollTop + (Math.random() - 0.5) * 4;
     spawnEmberAt(ex, ey, bookBody);
   }, 130);
 
