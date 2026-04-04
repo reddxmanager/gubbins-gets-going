@@ -229,9 +229,9 @@
 
       /* ── Gubbins character ── */
       #gubbins {
-        position: absolute;
+        position: fixed;
         width: 130px;
-        z-index: 1;
+        z-index: 10;
         pointer-events: none;
         left: 50%;
         top: 50%;
@@ -1442,17 +1442,6 @@
 
     <!-- ═══ ONBOARDING ═══ -->
     <div id="onboarding" class="screen">
-      <div id="gubbins" aria-hidden="true">
-        <div class="gubbins-body">
-          <img id="gubbinsBlob" src="voice/blob.png" alt="" />
-          <img
-            id="gubbinsMouth"
-            class="gubbins-mouth"
-            src="voice/gubbins-talking.gif"
-            alt=""
-          />
-        </div>
-      </div>
       <div class="card">
         <div class="step-indicator" id="stepIndicator">
           <div class="step-dot active" data-step="0"></div>
@@ -1742,6 +1731,19 @@
         <p class="hint">Stories you have lived</p>
         <ul class="lib-list" id="libList"></ul>
         <button class="secondary-btn" id="libBack">Back</button>
+      </div>
+    </div>
+
+    <!-- Gubbins — global fixed overlay, visible on all screens -->
+    <div id="gubbins" aria-hidden="true">
+      <div class="gubbins-body">
+        <img id="gubbinsBlob" src="voice/blob.png" alt="" />
+        <img
+          id="gubbinsMouth"
+          class="gubbins-mouth"
+          src="voice/gubbins-talking.gif"
+          alt=""
+        />
       </div>
     </div>
 
@@ -2188,15 +2190,17 @@
         if (idx === lastQuipIdx) idx = (idx % GUBBINS_QUIP_COUNT) + 1;
         lastQuipIdx = idx;
         const padded = String(idx).padStart(2, "0");
+        gubbinsShowTalking();
         try {
           const a = new Audio("/gubbins/quip" + padded + ".mp3");
           await new Promise((resolve) => {
-            a.play().catch(() => { resolve(); });
-            a.onended = resolve;
-            a.onerror = resolve;
+            a.play().catch(() => { gubbinsRestoreOrbit(); resolve(); });
+            a.onended = () => { gubbinsRestoreOrbit(); resolve(); };
+            a.onerror = () => { gubbinsRestoreOrbit(); resolve(); };
           });
         } catch (e) {
           console.warn("[gubbins] quip failed:", e);
+          gubbinsRestoreOrbit();
         }
       }
 
