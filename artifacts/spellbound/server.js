@@ -391,20 +391,6 @@ app.post('/spellbound-api/stt', async (req, res) => {
   } catch (err) { res.status(500).json({ error:err.message }); }
 });
 
-// ── SFX ──────────────────────────────────────────────────────────────
-app.post('/spellbound-api/sfx', async (req, res) => {
-  try {
-    const { prompt, duration } = req.body;
-    const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
-      method:'POST',
-      headers: { 'Content-Type':'application/json', 'xi-api-key':EL, Accept:'audio/mpeg' },
-      body: JSON.stringify({ text:prompt, duration_seconds:duration||10, prompt_influence:0.5 }),
-    });
-    if (!r.ok) { const e = await r.text(); return res.status(500).json({ error:'SFX failed', details:e }); }
-    const b = await r.arrayBuffer();
-    res.json({ audio: Buffer.from(b).toString('base64') });
-  } catch (err) { res.status(500).json({ error:err.message }); }
-});
 
 app.get('/spellbound-api/voices', (req, res) => res.json({
   narrator: NARRATOR,

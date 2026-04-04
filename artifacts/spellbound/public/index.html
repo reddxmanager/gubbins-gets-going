@@ -139,7 +139,7 @@
     .story-text{font-size:1.2rem;line-height:1.75;color:var(--ink)}
     .story-text p{margin-bottom:0.9rem;text-indent:1.5em}
     .story-text p:first-child{text-indent:0}
-    .story-text p:first-child::first-letter{font-family:'Cinzel',serif;font-size:2.8rem;float:left;line-height:1;margin:0.05em 0.12em 0 0;color:var(--gold);font-weight:700}
+    /* Drop cap handled by JS .drop-cap class (::first-letter breaks with char spans) */
     .dialogue{font-style:italic;position:relative;padding-left:1rem;border-left:3px solid var(--gold);margin:0.7rem 0;text-indent:0 !important}
     .dialogue .spk{font-style:normal;font-weight:700;color:var(--ruby);font-variant:small-caps}
 
@@ -147,28 +147,27 @@
     .para-pending{visibility:hidden}
     .para-unfurling,.para-done{visibility:visible}
 
-    /* Fire bar — a horizontal strip that burns DOWN through the paragraph */
-    .fire-bar{
-      position:absolute;
-      pointer-events:none;
-      z-index:8;
-      /* Gradient runs top→bottom: transparent top edge, hot glow at bottom leading edge */
-      background:linear-gradient(to bottom,
-        rgba(180,60,10,0.0)   0%,
-        rgba(200,70,15,0.18)  14%,
-        rgba(232,98,10,0.52)  32%,
-        rgba(255,155,30,0.95) 52%,
-        rgba(255,225,100,1)   70%,
-        rgba(255,255,220,1)   82%,
-        rgba(255,230,140,0.55) 93%,
-        rgba(255,200,80,0.1)  100%
-      );
-      filter:blur(1.6px);
-      box-shadow:
-        0  8px 32px rgba(255,145,30,1),
-        0  5px 12px rgba(255,215,55,0.9),
-        0 10px 20px rgba(200,80,10,0.7),
-        0 -2px 8px rgba(180,60,10,0.25);
+    /* ── Per-character fire ignition ── */
+    @keyframes char-ignite{
+      0%  {opacity:0;color:rgba(255,240,180,0);text-shadow:none;filter:none}
+      8%  {opacity:1;color:#ffe060;text-shadow:0 0 14px rgba(255,200,30,1),0 0 8px rgba(255,80,10,0.95),0 0 5px rgba(200,50,0,0.8);filter:brightness(1.55)}
+      25% {color:#f5a030;text-shadow:0 0 8px rgba(255,150,30,0.8);filter:brightness(1.12)}
+      60% {color:#c89060;text-shadow:0 0 2px rgba(200,100,30,0.2);filter:none}
+      100%{color:inherit;text-shadow:none;filter:none}
+    }
+    .cf{
+      display:inline;
+      animation:char-ignite var(--cd,0.65s) ease-out both;
+      animation-delay:var(--dl,0s);
+    }
+    /* Drop cap — first character of first narration paragraph */
+    .drop-cap{
+      float:left;
+      font-family:'Cinzel',serif;
+      font-size:2.8rem;
+      font-weight:700;
+      line-height:1;
+      margin:0.05em 0.12em 0 0;
     }
 
     /* Ember sparks */
@@ -445,7 +444,6 @@ const S = {
   mediaRecorder:null,
   audioChunks:[],
   currentAudio:null,
-  sfxAudio:null,
   musicAudio:null,
   currentMood:null,
   musicEnabled:true,
@@ -715,28 +713,57 @@ async function displayBeat(beat){
     }
   }
 
-  // SFX in background
-  if(beat.sfx_prompt) playSFX(beat.sfx_prompt).catch(()=>{});
-
-  // Resolve voice IDs — all keys stored lowercase to prevent case mismatches
+  // Resolve voice IDs — exact key first, then fuzzy partial-name match.
+  // Needed because Claude writes "[Dragon Seraphina]:" in dialogue but
+  // registers the voice under just "seraphina" in new_characters.
   async function resolveVoiceId(para){
     if(!para.speaker) return undefined;
-    if(para.speaker.toLowerCase() === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
-    const key = para.speaker.toLowerCase();
-    let vid = S.voiceMap[key];
-    if(!vid && S.voiceDesignPromises[key]){
-      await S.voiceDesignPromises[key];
-      vid = S.voiceMap[key];
+    const spkLower = para.speaker.toLowerCase();
+    if(spkLower === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
+
+    // 1) Exact lookup
+    let vid = S.voiceMap[spkLower];
+    if(!vid && S.voiceDesignPromises[spkLower]){
+      await S.voiceDesignPromises[spkLower];
+      vid = S.voiceMap[spkLower];
     }
+
+    // 2) Fuzzy / partial match — handles "Dragon Seraphina" → "seraphina"
+    if(!vid){
+      const vmKey = Object.keys(S.voiceMap).find(k => spkLower.includes(k) || k.includes(spkLower));
+      if(vmKey){
+        vid = S.voiceMap[vmKey];
+        console.log(`[voice] Fuzzy: "${spkLower}" → "${vmKey}"`);
+      } else {
+        const pmKey = Object.keys(S.voiceDesignPromises).find(k => spkLower.includes(k) || k.includes(spkLower));
+        if(pmKey){
+          if(!S.voiceMap[pmKey]) await S.voiceDesignPromises[pmKey];
+          vid = S.voiceMap[pmKey];
+          if(vid) console.log(`[voice] Fuzzy (after await): "${spkLower}" → "${pmKey}"`);
+        }
+      }
+    }
+
     return vid;
+  }
+
+  // Fuzzy lookup for settingsMap (mirrors resolveVoiceId logic)
+  function resolveSettings(spkLower){
+    if(!spkLower) return undefined;
+    let s = S.settingsMap[spkLower];
+    if(!s){
+      const k = Object.keys(S.settingsMap).find(k => spkLower.includes(k) || k.includes(spkLower));
+      if(k) s = S.settingsMap[k];
+    }
+    return s;
   }
 
   // Pre-fetch TTS for all paragraphs in parallel
   const ttsPromises = paragraphs.map(async para => {
     try {
       const voiceId  = await resolveVoiceId(para);
-      const key      = para.speaker ? para.speaker.toLowerCase() : null;
-      const settings = key ? S.settingsMap[key] : undefined;
+      const spkLower = para.speaker ? para.speaker.toLowerCase() : null;
+      const settings = resolveSettings(spkLower);
       return await getTTS(para.text, voiceId, settings);
     } catch { return null; }
   });
@@ -881,77 +908,95 @@ function spawnEmberAt(x, y, container) {
   setTimeout(() => e.remove(), 780);
 }
 
-// Reveal a paragraph with a single fire bar that burns DOWNWARD through the text.
+// Wrap every character in a paragraph in a fire-animation span.
+// Spaces become text nodes so word-wrap continues to work.
+// isDropCap: add .drop-cap class to the very first character.
+function wrapCharsWithFire(paraEl, unfurlDur, isDropCap) {
+  const charAnimDur = 0.65; // seconds each char glows
+  const isDialogue  = paraEl.classList.contains('dialogue');
+
+  if (isDialogue) {
+    // Preserve <span class="spk"> — only wrap the text node(s) that follow it
+    const rawTextNodes = [...paraEl.childNodes].filter(n => n.nodeType === Node.TEXT_NODE);
+    const combinedText = rawTextNodes.map(n => n.textContent).join('');
+    for (const tn of rawTextNodes) paraEl.removeChild(tn);
+    const chars  = [...combinedText]; // spread handles multibyte chars
+    const frag   = document.createDocumentFragment();
+    chars.forEach((ch, i) => {
+      if (ch === ' ') { frag.appendChild(document.createTextNode(' ')); return; }
+      const s = document.createElement('span');
+      s.className = 'cf';
+      const delay = (i / Math.max(chars.length - 1, 1)) * unfurlDur;
+      s.style.cssText = `--dl:${delay.toFixed(3)}s;--cd:${charAnimDur}s`;
+      s.textContent   = ch;
+      frag.appendChild(s);
+    });
+    paraEl.appendChild(frag);
+  } else {
+    // Plain narration paragraph — wrap all characters
+    const text = paraEl.textContent;
+    paraEl.innerHTML = '';
+    const chars = [...text];
+    const frag  = document.createDocumentFragment();
+    chars.forEach((ch, i) => {
+      if (ch === ' ') { frag.appendChild(document.createTextNode(' ')); return; }
+      const s = document.createElement('span');
+      s.className = 'cf';
+      const delay = (i / Math.max(chars.length - 1, 1)) * unfurlDur;
+      s.style.cssText = `--dl:${delay.toFixed(3)}s;--cd:${charAnimDur}s`;
+      s.textContent   = ch;
+      if (i === 0 && isDropCap) s.classList.add('drop-cap');
+      frag.appendChild(s);
+    });
+    paraEl.appendChild(frag);
+  }
+}
+
+// Reveal a paragraph character by character — each letter ignites like fire.
 // unfurlDur — total reveal duration in seconds (synced to audio length).
 async function revealWithLineFire(paraEl, unfurlDur, bookBody) {
   paraEl.classList.remove('para-pending');
   paraEl.classList.add('para-unfurling');
 
-  // Allow two frames for layout to settle before measuring
+  // Two frames so layout settles before we measure bounding boxes
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-
   if (!paraEl.isConnected) return;
 
-  const paraRect = paraEl.getBoundingClientRect();
-  const bodyRect = bookBody.getBoundingClientRect();
-  const paraH    = paraEl.offsetHeight;
-  const paraW    = paraEl.offsetWidth;
-  const barH     = 28; // height of the horizontal fire strip
+  // Is this the first narration (non-dialogue) paragraph? → drop cap
+  const storyText = paraEl.parentElement;
+  const firstNarrationPara = storyText
+    ? storyText.querySelector('p:not(.dialogue)')
+    : null;
+  const isDropCap = !paraEl.classList.contains('dialogue') && paraEl === firstNarrationPara;
 
-  // Fire bar spans full paragraph width, starts above the paragraph
-  const barLeft       = paraRect.left - bodyRect.left - 6;
-  const barW          = paraW + 12;
-  const paraTopInBody = paraRect.top - bodyRect.top + bookBody.scrollTop;
+  // Wrap characters with staggered fire animation
+  wrapCharsWithFire(paraEl, unfurlDur, isDropCap);
 
-  const bar = document.createElement('div');
-  bar.className = 'fire-bar';
-  bar.style.cssText = `left:${barLeft}px;top:${paraTopInBody - barH}px;width:${barW}px;height:${barH}px;`;
-  bookBody.appendChild(bar);
+  // After animation settles, colour the drop-cap to gold
+  if (isDropCap) {
+    const dc = paraEl.querySelector('.drop-cap');
+    if (dc) setTimeout(() => { if (dc.isConnected) dc.style.color = 'var(--gold)'; }, (unfurlDur + 0.85) * 1000);
+  }
 
-  // Text starts fully clipped (hidden); clip-path expands downward as bar descends
-  paraEl.style.clipPath = 'inset(0 0 100% 0)';
-
-  const startTime = performance.now();
+  // Measure paragraph for ember spawning
+  const paraRect  = paraEl.getBoundingClientRect();
+  const bodyRect  = bookBody.getBoundingClientRect();
+  const paraLeft  = paraRect.left - bodyRect.left + 4;
+  const paraTop   = paraRect.top  - bodyRect.top + bookBody.scrollTop;
+  const paraW     = Math.max(paraEl.offsetWidth  - 8, 10);
+  const paraH     = Math.max(paraEl.offsetHeight - 4, 10);
   const totalMs   = unfurlDur * 1000;
-  let lastEmberY  = -30;
 
-  await new Promise(resolve => {
-    const tick = () => {
-      if (!paraEl.isConnected) { bar.remove(); resolve(); return; }
+  // Spawn embers throughout the paragraph as characters ignite
+  const emberIval = setInterval(() => {
+    if (!paraEl.isConnected) { clearInterval(emberIval); return; }
+    const ex = paraLeft + Math.random() * paraW;
+    const ey = paraTop  + Math.random() * paraH;
+    spawnEmberAt(ex, ey, bookBody);
+  }, 130);
 
-      const elapsed  = performance.now() - startTime;
-      const progress = Math.min(elapsed / totalMs, 1);
-      const currentY = progress * paraH; // how far (px) the bar has traveled
-
-      // Slide fire bar downward
-      bar.style.top = `${paraTopInBody + currentY - barH * 0.5}px`;
-
-      // Reveal text above the bar (everything the bar has already passed)
-      const clipBottom = Math.max(0, paraH - currentY);
-      paraEl.style.clipPath = `inset(0 0 ${clipBottom}px 0)`;
-
-      // Spawn embers from the bar's leading edge as it descends
-      if (currentY - lastEmberY > 11) {
-        lastEmberY = currentY;
-        const numEmbers = 2 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < numEmbers; i++) {
-          const ex = barLeft + 6 + Math.random() * paraW;
-          spawnEmberAt(ex, paraTopInBody + currentY - 2, bookBody);
-        }
-      }
-
-      if (progress < 1) {
-        requestAnimationFrame(tick);
-      } else {
-        // Fully burnt through — lift clip and fade the bar out
-        paraEl.style.clipPath = 'none';
-        bar.style.transition = 'opacity 0.22s';
-        bar.style.opacity = '0';
-        setTimeout(() => { bar.remove(); resolve(); }, 260);
-      }
-    };
-    requestAnimationFrame(tick);
-  });
+  await sleep(totalMs);
+  clearInterval(emberIval);
 
   paraEl.classList.replace('para-unfurling', 'para-done');
 }
@@ -991,19 +1036,6 @@ async function getTTS(text, voiceId, voiceSettings){
   return (await r.json()).audio;
 }
 
-async function playSFX(prompt){
-  const r = await fetch('/spellbound-api/sfx', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ prompt, duration:10 }),
-  });
-  if(!r.ok) return;
-  const d = await r.json();
-  if(S.sfxAudio){ S.sfxAudio.pause(); S.sfxAudio = null; }
-  const a = new Audio(`data:audio/mpeg;base64,${d.audio}`);
-  a.volume = 0.22;
-  S.sfxAudio = a;
-  if(!S.muted) a.play().catch(()=>{});
-}
 
 function audioDur(audio){
   return new Promise(r => {
@@ -1030,7 +1062,7 @@ function playMusicForMood(mood){
     if(S.musicAudio){
       const old = S.musicAudio;
       const fadeOut = setInterval(() => {
-        if(old.volume > 0.03) old.volume = Math.max(0, old.volume - 0.03);
+        if(old.volume > 0.003) old.volume = Math.max(0, old.volume - 0.003);
         else { clearInterval(fadeOut); old.pause(); }
       }, 80);
     }
@@ -1038,7 +1070,7 @@ function playMusicForMood(mood){
     if(!S.muted){
       newTrack.play().catch(()=>{});
       const fadeIn = setInterval(() => {
-        if(newTrack.volume < 0.12) newTrack.volume = Math.min(0.12, newTrack.volume + 0.01);
+        if(newTrack.volume < 0.025) newTrack.volume = Math.min(0.025, newTrack.volume + 0.002);
         else clearInterval(fadeIn);
       }, 80);
     }
@@ -1057,11 +1089,9 @@ $('#volBtn').onclick = () => {
 
   if(S.muted){
     if(S.currentAudio) S.currentAudio.pause();
-    if(S.sfxAudio)     S.sfxAudio.pause();
     if(S.musicAudio)   S.musicAudio.pause();
   } else {
     if(S.currentAudio && S.currentAudio.paused && !S.currentAudio.ended) S.currentAudio.play().catch(()=>{});
-    if(S.sfxAudio     && S.sfxAudio.paused     && !S.sfxAudio.ended)     S.sfxAudio.play().catch(()=>{});
     if(S.musicAudio   && S.musicAudio.paused   && !S.musicAudio.ended)   S.musicAudio.play().catch(()=>{});
   }
 };
@@ -1069,7 +1099,6 @@ $('#volBtn').onclick = () => {
 $('#endBtn').onclick = () => {
   if(confirm('End the story here?')){
     if(S.currentAudio){ S.currentAudio.pause(); S.currentAudio = null; }
-    if(S.sfxAudio){ S.sfxAudio.pause(); S.sfxAudio = null; }
     if(S.musicAudio){ S.musicAudio.pause(); S.musicAudio = null; }
     S.currentMood = null;
     const lastBeat = S.history.length > 0 ? S.history[S.history.length-1].beat : null;
@@ -1222,7 +1251,6 @@ function showEnding(finalBeat){
   const afterEnd   = narrative.split('[THE END]')[1] || '';
   $('#endSummary').textContent = afterEnd.trim() || 'And so the adventure came to a close, with memories that would last forever.';
   if(S.currentAudio){ S.currentAudio.pause(); S.currentAudio = null; }
-  if(S.sfxAudio){ S.sfxAudio.pause(); S.sfxAudio = null; }
   if(S.musicAudio){ S.musicAudio.pause(); S.musicAudio = null; }
   S.currentMood = null;
   document.body.className = '';
