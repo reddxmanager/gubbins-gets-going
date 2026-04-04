@@ -64,7 +64,7 @@
     #gubbins{position:absolute;width:130px;z-index:1;pointer-events:none;left:50%;top:50%;animation:gubbinsFloat 26s ease-in-out infinite;transition:width 0.25s ease}
     .gubbins-body{width:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.4));position:relative}
     #gubbinsBlob{width:100%;height:auto;display:block}
-    .gubbins-mouth{position:absolute;top:0;left:0;width:100%;height:auto;display:none}
+    .gubbins-mouth{position:absolute;top:28%;left:13%;width:73%;height:auto;display:none}
     #gubbins.talking .gubbins-mouth{display:block}
     #gubbins.talking .gubbins-body{animation:gubbinsBounce 0.38s ease-in-out infinite}
     /* Front-and-centre while speaking — higher specificity kills the orbit */
@@ -605,6 +605,7 @@ function playGubbinsAudio(src) {
   const au = new Audio(src);
   gubbinsAudio = au;
   au.play().catch(() => {});
+  au.onerror = () => { gubbinsRestoreOrbit(); if(gubbinsAudio === au) gubbinsAudio = null; };
   au.onended = () => {
     gubbinsRestoreOrbit();
     if(gubbinsAudio === au) gubbinsAudio = null;
@@ -620,14 +621,17 @@ function stopGubbinsAudio() {
   gubbinsRestoreOrbit();
 }
 
+let currentStep = 0;
+
 function startIdleTimer() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if(document.getElementById('onboarding').classList.contains('active')
        && (!gubbinsAudio || gubbinsAudio.ended || gubbinsAudio.paused)) {
-      playGubbinsIdle();
+      if(currentStep === 1) playGubbinsAudio('voice/world-idle.mp3');
+      else playGubbinsAudio('voice/idle.mp3');
     }
-  }, 60000);
+  }, 30000);
 }
 
 function resetIdleTimer() {
@@ -658,7 +662,8 @@ function resetOnboarding(){
 }
 
 function goStep(n){
-  // Stop Gubbins greeting when moving back to step 0 (going fwd is handled by caller)
+  currentStep = n;
+  // Stop Gubbins audio when moving back to step 0
   if(n === 0 && gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
   document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
   document.querySelector(`.step[data-step="${n}"]`).classList.add('active');
@@ -676,7 +681,7 @@ function validateStep0(){
 }
 $('#inName').oninput = validateStep0;
 $('#inAge').oninput  = validateStep0;
-$('#step0Next').onclick = () => { goStep(1); playGubbinsHereWeGo(); };
+$('#step0Next').onclick = () => { goStep(1); playGubbinsAudio('voice/world.mp3'); startIdleTimer(); };
 $('#step1Back').onclick = () => goStep(0);
 $('#step1Next').onclick = () => goStep(2);
 $('#step2Back').onclick = () => goStep(1);
@@ -689,6 +694,7 @@ $('#themeGrid').querySelectorAll('.theme-btn').forEach(btn => {
     btn.classList.add('selected');
     selectedTheme = btn.dataset.theme;
     $('#step1Next').disabled = false;
+    playGubbinsHereWeGo();
   };
 });
 
