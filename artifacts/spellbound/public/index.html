@@ -1295,6 +1295,40 @@
         font-size: 0.7rem;
         color: var(--text-muted);
       }
+      .lib-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+      .lib-resume {
+        padding: 0.25rem 0.7rem;
+        border: 1.5px solid var(--gold);
+        border-radius: 999px;
+        background: none;
+        color: var(--gold);
+        font-family: "Quicksand", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.18s, color 0.18s;
+      }
+      .lib-resume:hover {
+        background: var(--gold);
+        color: #1a1508;
+      }
+      .lib-badge {
+        display: inline-block;
+        font-family: "Quicksand", sans-serif;
+        font-size: 0.62rem;
+        font-weight: 700;
+        color: var(--gold);
+        border: 1px solid var(--gold);
+        border-radius: 999px;
+        padding: 0.05rem 0.45rem;
+        vertical-align: middle;
+        opacity: 0.85;
+      }
       .lib-del {
         width: 24px;
         height: 24px;
@@ -1309,6 +1343,14 @@
       .lib-del:hover {
         opacity: 1;
         color: var(--ruby);
+      }
+      .resumed-text {
+        color: var(--text);
+        font-family: "Libre Baskerville", Georgia, serif;
+        font-size: 1.05rem;
+        line-height: 1.8;
+        margin: 0 0 0.8em 0;
+        opacity: 0.85;
       }
       .empty-lib {
         font-style: italic;
@@ -1823,6 +1865,7 @@
         musicEnabled: true,
         sfxAudio: null,
         sfxPromise: null,
+        sessionId: null,
       };
 
       // Fetch hero fallback voice (and narrator) from server at startup
@@ -2217,6 +2260,7 @@
         S.history = [];
         S.voiceMap = {};
         S.voiceDesignPromises = {};
+        S.sessionId = Date.now().toString();
         show("loading");
         startLoadingCycle("Opening your story…");
         playGubbinsHereWeGo();
@@ -2556,7 +2600,7 @@
         // Ending check
         if (beat.is_ending || narrative.includes("[THE END]")) {
           S.history.push({ beat, response: null });
-          saveAdventure(beat);
+          saveAdventure(beat, true);
           setTimeout(() => showEnding(beat), 1200);
           return;
         }
@@ -2604,6 +2648,7 @@
 
         S.history.push({ beat, response: null });
         S.beatNumber = (beat.beat_number || S.beatNumber) + 1;
+        saveAdventure(beat, false);
       }
 
       function renderSuggestions(promptText) {
@@ -3196,21 +3241,30 @@
       // ─────────────────────────────────────────────
       // SAVED ADVENTURES
       // ─────────────────────────────────────────────
-      function saveAdventure(finalBeat) {
+      function saveAdventure(beat, isComplete) {
         const adventures = JSON.parse(
           localStorage.getItem("spellbound_adventures") || "[]",
         );
-        const title = finalBeat.adventure_title || `${S.heroName}'s Adventure`;
-        adventures.unshift({
-          id: Date.now(),
+        const title = beat.adventure_title || `${S.heroName}'s Adventure`;
+        const record = {
+          id: S.sessionId || Date.now().toString(),
           title,
           heroName: S.heroName,
           age: S.age,
           theme: S.theme,
           beats: S.history.length,
+          beatNumber: S.beatNumber,
           date: new Date().toLocaleDateString(),
           history: S.history,
-        });
+          voiceMap: S.voiceMap,
+          isComplete: !!isComplete,
+        };
+        const existingIdx = adventures.findIndex((a) => a.id === record.id);
+        if (existingIdx >= 0) {
+          adventures[existingIdx] = record;
+        } else {
+          adventures.unshift(record);
+        }
         if (adventures.length > 20) adventures.length = 20;
         localStorage.setItem(
           "spellbound_adventures",
@@ -3234,13 +3288,23 @@
             (a, i) => `
     <li class="lib-item" data-idx="${i}">
       <div>
-        <div class="lib-title">${a.title}</div>
-        <div class="lib-meta">${a.heroName} | ${a.beats} chapters | ${a.date}</div>
+        <div class="lib-title">${a.title}${!a.isComplete ? ' <span class="lib-badge">In Progress</span>' : ""}</div>
+        <div class="lib-meta">${a.heroName} | ${a.beats} chapter${a.beats !== 1 ? "s" : ""} | ${a.date}</div>
       </div>
-      <button class="lib-del" data-idx="${i}" title="Delete">&times;</button>
+      <div class="lib-actions">
+        ${!a.isComplete ? `<button class="lib-resume" data-idx="${i}" title="Resume">Resume</button>` : ""}
+        <button class="lib-del" data-idx="${i}" title="Delete">&times;</button>
+      </div>
     </li>`,
           )
           .join("");
+        list.querySelectorAll(".lib-resume").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const idx = parseInt(btn.dataset.idx);
+            resumeAdventure(adventures[idx]);
+          };
+        });
         list.querySelectorAll(".lib-del").forEach((btn) => {
           btn.onclick = (e) => {
             e.stopPropagation();
@@ -3254,6 +3318,56 @@
             updateLibCount();
           };
         });
+      }
+
+      function resumeAdventure(adv) {
+        S.heroName = adv.heroName;
+        S.age = adv.age;
+        S.theme = adv.theme;
+        S.beatNumber = adv.beatNumber || adv.beats + 1;
+        S.history = adv.history || [];
+        S.voiceMap = adv.voiceMap || {};
+        S.voiceDesignPromises = {};
+        S.sessionId = Date.now().toString();
+
+        show("storybook");
+
+        const lastEntry = S.history[S.history.length - 1];
+        if (!lastEntry) return;
+        const lastBeat = lastEntry.beat;
+
+        if (lastBeat.mood) {
+          document.body.className = "";
+          document.body.classList.add(`mood-${lastBeat.mood}`);
+        }
+
+        const narrative = lastBeat.narrative || "";
+        const storyText = $("#storyText");
+        storyText.innerHTML = `<p class="resumed-text">${narrative.replace(/\n/g, "</p><p class=\"resumed-text\">")}</p>`;
+
+        const promptTxt = lastBeat.prompt_to_hero || "What do you do?";
+        $("#promptTxt").textContent = promptTxt;
+        $("#promptArea").classList.add("vis");
+
+        renderSuggestions(promptTxt);
+
+        if (S.noMicAvailable) {
+          noMicBtn.classList.remove("vis");
+          $("#txtRow").classList.add("vis");
+          $("#inputTog").style.display = "none";
+        } else if (S.useText) {
+          $("#txtRow").classList.add("vis");
+          $("#micBtn").classList.remove("vis");
+          noMicBtn.classList.remove("vis");
+          $("#inputTog").textContent = "use mic";
+          $("#inputTog").style.display = "";
+        } else {
+          $("#micBtn").classList.add("vis");
+          $("#txtRow").classList.remove("vis");
+          noMicBtn.classList.remove("vis");
+          $("#inputTog").textContent = "type instead";
+          $("#inputTog").style.display = "";
+        }
       }
 
       $("#libBack").onclick = () => {
