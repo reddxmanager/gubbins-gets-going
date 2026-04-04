@@ -585,16 +585,34 @@ let idleTimer    = null;
 const gubbinsEl  = document.getElementById('gubbins');
 const gubbinsImg = document.getElementById('gubbinsImg');
 
+// Preload the talking GIF so there's no blank flash on first switch
+(new Image()).src = 'voice/gubbins-talking.gif';
+
+function gubbinsShowTalking() {
+  // Pause orbit and snap to centre, above the card
+  gubbinsEl.style.animationPlayState = 'paused';
+  gubbinsEl.style.transform  = 'translate(-65px, -65px)';
+  gubbinsEl.style.zIndex     = '3';
+  gubbinsImg.src = 'voice/gubbins-talking.gif';
+  gubbinsEl.classList.add('talking');
+}
+
+function gubbinsRestoreOrbit() {
+  gubbinsImg.src = 'voice/blob.png';
+  gubbinsEl.classList.remove('talking');
+  gubbinsEl.style.transform  = '';
+  gubbinsEl.style.zIndex     = '';
+  gubbinsEl.style.animationPlayState = '';
+}
+
 function playGubbinsAudio(src) {
   if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
-  const au = new Audio(src + '?v=1');
+  gubbinsShowTalking();
+  const au = new Audio(src);
   gubbinsAudio = au;
-  gubbinsImg.src = 'voice/gubbins-talking.gif?' + Date.now();
-  gubbinsEl.classList.add('talking');
   au.play().catch(() => {});
   au.onended = () => {
-    gubbinsImg.src = 'voice/blob.png';
-    gubbinsEl.classList.remove('talking');
+    gubbinsRestoreOrbit();
     if(gubbinsAudio === au) gubbinsAudio = null;
   };
 }
@@ -605,8 +623,7 @@ function playGubbinsIdle()      { playGubbinsAudio('voice/idle.mp3'); }
 
 function stopGubbinsAudio() {
   if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
-  gubbinsImg.src = 'voice/blob.png';
-  gubbinsEl.classList.remove('talking');
+  gubbinsRestoreOrbit();
 }
 
 function startIdleTimer() {
