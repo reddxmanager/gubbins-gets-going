@@ -1,0 +1,49 @@
+TASK: Change the scene image from a header block above the text to a fullscreen background behind the book body. DO NOT touch story generation, TTS, voice logic, SFX, animations, or Gubbins.
+
+SCOPE — ONLY these changes in index.html:
+
+1. REMOVE the scene-img-wrap div entirely from the HTML (the one above book-body-wrap containing #sceneWrap, #sceneImg, #sceneCredit).
+
+2. REPLACE the .scene-img-wrap, .scene-img, .scene-img.loaded, and .scene-credit CSS rules with:
+
+    .book-body-wrap{position:relative}
+    .scene-bg{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.5s ease;pointer-events:none}
+    .scene-bg.loaded{opacity:0.15}
+    .scene-credit{position:absolute;bottom:4px;right:8px;font-size:0.6rem;color:rgba(255,255,255,0.3);font-family:'Quicksand',sans-serif;z-index:1}
+
+    Note: keep the existing .book-body-wrap rule — just add position:relative to it. Do NOT duplicate or overwrite it.
+
+3. Inside the .book-body-wrap div in the HTML, add as the FIRST child:
+    <div class="scene-bg" id="sceneBg"></div>
+    <span class="scene-credit" id="sceneCredit"></span>
+
+4. In the displayBeat() JavaScript, find the scene image fetch code. Replace it so instead of setting an <img> src, it sets the background-image on #sceneBg:
+
+    const sceneBg = $('#sceneBg');
+    const sceneCredit = $('#sceneCredit');
+    sceneBg.classList.remove('loaded');
+    sceneBg.style.backgroundImage = '';
+    sceneCredit.textContent = '';
+
+    const imgParams = new URLSearchParams({ mood: beat.mood || '', theme: S.theme || '' });
+    fetch('/spellbound-api/scene-image?' + imgParams)
+      .then(r => r.json()).then(d => {
+        if(d.url){
+          const preload = new Image();
+          preload.onload = () => {
+            sceneBg.style.backgroundImage = 'url(' + d.url + ')';
+            requestAnimationFrame(() => sceneBg.classList.add('loaded'));
+          };
+          preload.src = d.url;
+          sceneCredit.textContent = d.credit ? 'Photo: ' + d.credit : '';
+        }
+      }).catch(()=>{});
+
+5. DO NOT:
+   - Touch server.js
+   - Change any animations, fire effects, or burn reveals
+   - Modify TTS, voice, or SFX logic
+   - Add dependencies
+   - Restructure the book layout beyond what's specified above
+
+FILES TO MODIFY: Only artifacts/spellbound/public/index.html
