@@ -319,6 +319,22 @@
       #title-screen {
         background: var(--screen-overlay);
       }
+      #gubbins-title {
+        position: absolute;
+        width: 150px;
+        z-index: 0;
+        pointer-events: none;
+        left: 50%;
+        top: 50%;
+        animation: gubbinsFloat 26s ease-in-out infinite;
+        opacity: 0.82;
+      }
+      #gubbins-title img {
+        width: 100%;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.45));
+      }
       .logo {
         font-family: "Cinzel", serif;
         font-size: 3.2rem;
@@ -1373,6 +1389,9 @@
 
     <!-- ═══ TITLE ═══ -->
     <div id="title-screen" class="screen active">
+      <div id="gubbins-title" aria-hidden="true">
+        <img src="voice/blob.png" alt="" />
+      </div>
       <div class="card">
         <h1 class="logo">Spellbound</h1>
         <p class="tagline">Every story is yours to tell</p>
