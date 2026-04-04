@@ -2189,11 +2189,11 @@
         if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
         S.sfxPromise = null;
         if (beat.sfx_prompt && !S.muted) {
-          S.sfxPromise = fetch('/spellbound-api/sfx', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+          S.sfxPromise = fetch("/spellbound-api/sfx", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text: beat.sfx_prompt }),
-          }).then(r => r.ok ? r.json() : null).catch(() => null);
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
         }
 
         // PAGE ROLL ANIMATION
@@ -2383,17 +2383,16 @@
           const para = paragraphs[i];
           const audioData = await ttsPromises[i];
 
-          // At the first paragraph, fire SFX non-blockingly (fetch ran during page animation)
+          // At the first paragraph, await SFX (started during page animation — should be ready)
           if (i === 0 && S.sfxPromise) {
-            S.sfxPromise.then((d) => {
-              if (d && d.audio && !S.muted) {
-                const sfx = new Audio("data:audio/mpeg;base64," + d.audio);
-                sfx.volume = 0.3;
-                sfx.play().catch(() => {});
-                S.sfxAudio = sfx;
-              }
-              S.sfxPromise = null;
-            });
+            const sfxData = await S.sfxPromise;
+            S.sfxPromise = null;
+            if (sfxData && sfxData.audio && !S.muted) {
+              const sfx = new Audio("data:audio/mpeg;base64," + sfxData.audio);
+              sfx.volume = 0.3;
+              sfx.play().catch(() => {});
+              S.sfxAudio = sfx;
+            }
           }
 
           if (S.muted || !audioData) {
@@ -2805,6 +2804,7 @@
         if (S.muted) {
           if (S.currentAudio) S.currentAudio.pause();
           if (S.musicAudio) S.musicAudio.pause();
+          if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
         } else {
           if (S.currentAudio && S.currentAudio.paused && !S.currentAudio.ended)
             S.currentAudio.play().catch(() => {});
