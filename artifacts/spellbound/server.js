@@ -134,6 +134,7 @@ function assignVoice(description) {
   const isYoung   = /\b(young|child|kid|teenage|youthful|energetic|excited)\b/.test(desc);
   const isDeep    = /\b(deep|gravelly|booming|bass|resonant|low)\b/.test(desc);
   const isCreature= /\b(creature|beast|monster|squeaky|high.pitched|goblin|fairy|gnome|imp|sprite)\b/.test(desc);
+  const isRobot   = /\b(robot|android|mech|droid|synthetic|artificial|machine|metallic|digital|automaton|construct|mechanical|cyborg|electronic|unit)\b/.test(desc);
 
   const available = pool.filter(v => !used.has(v.id));
   const candidates = available.length > 0 ? available : pool;
@@ -150,12 +151,29 @@ function assignVoice(description) {
     if (isYoung   && v.tags.includes('young'))      score += 4;
     if (isDeep    && v.tags.includes('deep'))       score += 4;
     if (isCreature&& v.tags.includes('quirky'))     score += 3;
+    // Robots: prefer character/neutral/villain voices; penalise warm/soft/professional
+    if (isRobot   && v.tags.includes('character'))  score += 6;
+    if (isRobot   && v.tags.includes('neutral'))    score += 4;
+    if (isRobot   && v.tags.includes('villain'))    score += 3;
+    if (isRobot   && (v.tags.includes('warm') || v.tags.includes('professional') || v.tags.includes('reassuring'))) score -= 4;
     // Tie-break: prefer voices whose gender matches over neutral
     if (!isFemale && !isMale && v.tags.includes('neutral')) score += 1;
     if (score > bestScore) { bestScore = score; best = v.id; }
   }
 
   return best || NARRATOR;
+}
+
+// Returns recommended TTS voice_settings based on a character description
+function voiceSettingsFor(description) {
+  const desc = (description || '').toLowerCase();
+  const isRobot   = /\b(robot|android|mech|droid|synthetic|artificial|machine|metallic|digital|automaton|construct|mechanical|cyborg|electronic|unit)\b/.test(desc);
+  const isVillain = /\b(villain|evil|wicked|sinister|dark|corrupt|menacing|cruel|scheming|treacherous|warlord)\b/.test(desc);
+  const isCreature= /\b(creature|beast|monster|goblin|fairy|gnome|imp|sprite)\b/.test(desc);
+  if (isRobot) return { stability:0.95, similarity_boost:0.30, style:0.04, use_speaker_boost:false };
+  if (isVillain) return { stability:0.68, similarity_boost:0.70, style:0.60, use_speaker_boost:true };
+  if (isCreature) return { stability:0.48, similarity_boost:0.60, style:0.70, use_speaker_boost:true };
+  return null; // null = use TTS endpoint defaults
 }
 
 // ── Emergency static fallback (if EL API fails at startup) ──────────
@@ -281,8 +299,9 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
     const voiceId = assignVoice(description);
     voiceCache.set(cacheKey, voiceId);
     const voiceName = [...charVoicePool,...FALLBACK_POOL].find(v => v.id === voiceId)?.name || voiceId.slice(0,6);
-    console.log(`[voice] Assigned "${voiceName}" to ${characterName}`);
-    res.json({ voiceId, method:'pool', voiceName });
+    const voiceSettings = voiceSettingsFor(description);
+    console.log(`[voice] Assigned "${voiceName}" to ${characterName}${voiceSettings?' [custom settings]':''}`);
+    res.json({ voiceId, method:'pool', voiceName, voiceSettings });
   } catch (err) { console.error(err); res.status(500).json({ error:err.message }); }
 });
 
@@ -314,18 +333,19 @@ app.post('/spellbound-api/voice-clone', async (req, res) => {
 // ── TTS — with narrator fallback if character voice fails ───────────
 app.post('/spellbound-api/tts', async (req, res) => {
   try {
-    const { text, voiceId } = req.body;
+    const { text, voiceId, voiceSettings: clientSettings } = req.body;
     const primaryVid = voiceId || NARRATOR;
     const isNarrator = primaryVid === NARRATOR;
-    const settings = isNarrator
+    // Client may pass custom settings (e.g. robot voices); otherwise use sensible defaults
+    const settings = clientSettings || (isNarrator
       ? { stability:0.42, similarity_boost:0.82, style:0.35, use_speaker_boost:true }
-      : { stability:0.55, similarity_boost:0.75, style:0.42, use_speaker_boost:true };
+      : { stability:0.55, similarity_boost:0.75, style:0.42, use_speaker_boost:true });
 
-    async function tryTTS(vid) {
+    async function tryTTS(vid, overrideSettings) {
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
         method:'POST',
         headers: { 'Content-Type':'application/json', 'xi-api-key':EL, Accept:'audio/mpeg' },
-        body: JSON.stringify({ text, model_id:'eleven_multilingual_v2', voice_settings:settings }),
+        body: JSON.stringify({ text, model_id:'eleven_multilingual_v2', voice_settings: overrideSettings || settings }),
       });
       if (!r.ok) { const e = await r.text(); throw new Error(`TTS ${r.status}: ${e.slice(0,200)}`); }
       return r.arrayBuffer();
@@ -337,7 +357,8 @@ app.post('/spellbound-api/tts', async (req, res) => {
       console.log(`[tts] voice=${primaryVid.slice(0,8)} len=${text.length}`);
     } catch (e) {
       console.warn(`[tts] Primary voice ${primaryVid.slice(0,8)} failed (${e.message}), falling back to narrator`);
-      buf = await tryTTS(NARRATOR);
+      const narratorSettings = { stability:0.42, similarity_boost:0.82, style:0.35, use_speaker_boost:true };
+      buf = await tryTTS(NARRATOR, narratorSettings);
     }
     res.json({ audio: Buffer.from(buf).toString('base64') });
   } catch (err) {

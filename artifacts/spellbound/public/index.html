@@ -147,51 +147,28 @@
     .para-pending{visibility:hidden}
     .para-unfurling,.para-done{visibility:visible}
 
-    /* Fire bar — sweeps left→right over each text line */
+    /* Fire bar — a horizontal strip that burns DOWN through the paragraph */
     .fire-bar{
       position:absolute;
       pointer-events:none;
       z-index:8;
-      transform-origin:left center;
-      border-radius:1px;
-      background:linear-gradient(90deg,
-        rgba(180,60,10,0.05) 0%,
-        rgba(232,98,10,0.55) 18%,
-        rgba(255,155,30,1)   48%,
-        rgba(255,225,100,1)  72%,
-        rgba(255,255,220,0.95) 86%,
-        rgba(255,230,140,0.45) 100%
+      /* Gradient runs top→bottom: transparent top edge, hot glow at bottom leading edge */
+      background:linear-gradient(to bottom,
+        rgba(180,60,10,0.0)   0%,
+        rgba(200,70,15,0.18)  14%,
+        rgba(232,98,10,0.52)  32%,
+        rgba(255,155,30,0.95) 52%,
+        rgba(255,225,100,1)   70%,
+        rgba(255,255,220,1)   82%,
+        rgba(255,230,140,0.55) 93%,
+        rgba(255,200,80,0.1)  100%
       );
-      filter:blur(1.3px);
+      filter:blur(1.6px);
       box-shadow:
-        0 0 26px rgba(255,145,30,1),
-        0 0 10px rgba(255,215,55,0.85),
-        0 -3px 14px rgba(200,80,10,0.65),
-        0  2px 10px rgba(200,80,10,0.4);
-      animation:fire-bar-sweep var(--sweep-dur,0.5s) cubic-bezier(0.15,0,0.6,1) forwards;
-    }
-    @keyframes fire-bar-sweep{
-      from{transform:scaleX(0)}
-      to  {transform:scaleX(1)}
-    }
-
-    /* Warm amber overlay per line — fades behind the bar */
-    .line-warm{
-      position:absolute;
-      pointer-events:none;
-      z-index:6;
-      background:linear-gradient(90deg,
-        rgba(255,190,60,0.0)  0%,
-        rgba(255,175,40,0.3)  35%,
-        rgba(255,195,70,0.55) 75%,
-        rgba(255,215,90,0.65) 100%
-      );
-      animation:line-warm-fade var(--warm-dur,0.7s) ease-out forwards;
-    }
-    @keyframes line-warm-fade{
-      0%  {opacity:1}
-      55% {opacity:0.55}
-      100%{opacity:0}
+        0  8px 32px rgba(255,145,30,1),
+        0  5px 12px rgba(255,215,55,0.9),
+        0 10px 20px rgba(200,80,10,0.7),
+        0 -2px 8px rgba(180,60,10,0.25);
     }
 
     /* Ember sparks */
@@ -460,6 +437,7 @@ const S = {
   heroFallbackVoice:null, // set from server /voices endpoint at startup
   narratorVoice:null,     // narrator voice ID — last-resort hero TTS fallback
   voiceMap:{},
+  settingsMap:{},         // character-specific TTS settings (e.g. robot = high stability)
   voiceDesignPromises:{},
   muted:false,
   useText:false,
@@ -756,8 +734,10 @@ async function displayBeat(beat){
   // Pre-fetch TTS for all paragraphs in parallel
   const ttsPromises = paragraphs.map(async para => {
     try {
-      const voiceId = await resolveVoiceId(para);
-      return await getTTS(para.text, voiceId);
+      const voiceId  = await resolveVoiceId(para);
+      const key      = para.speaker ? para.speaker.toLowerCase() : null;
+      const settings = key ? S.settingsMap[key] : undefined;
+      return await getTTS(para.text, voiceId, settings);
     } catch { return null; }
   });
 
@@ -901,82 +881,79 @@ function spawnEmberAt(x, y, container) {
   setTimeout(() => e.remove(), 780);
 }
 
-// Reveal a paragraph line by line with a fire sweep.
-// unfurlDur — total reveal time in seconds (synced to audio length).
+// Reveal a paragraph with a single fire bar that burns DOWNWARD through the text.
+// unfurlDur — total reveal duration in seconds (synced to audio length).
 async function revealWithLineFire(paraEl, unfurlDur, bookBody) {
   paraEl.classList.remove('para-pending');
   paraEl.classList.add('para-unfurling');
 
-  // Let the browser lay out the paragraph before measuring
+  // Allow two frames for layout to settle before measuring
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-  const lines    = getLineRects(paraEl);
-  if (!lines.length) { paraEl.classList.replace('para-unfurling','para-done'); return; }
+  if (!paraEl.isConnected) return;
 
   const paraRect = paraEl.getBoundingClientRect();
   const bodyRect = bookBody.getBoundingClientRect();
   const paraH    = paraEl.offsetHeight;
-  const lineDur  = unfurlDur / lines.length; // seconds per line
+  const paraW    = paraEl.offsetWidth;
+  const barH     = 28; // height of the horizontal fire strip
 
-  // Start fully clipped; each line is revealed in turn
-  paraEl.style.clipPath = `inset(0 0 100% 0)`;
+  // Fire bar spans full paragraph width, starts above the paragraph
+  const barLeft       = paraRect.left - bodyRect.left - 6;
+  const barW          = paraW + 12;
+  const paraTopInBody = paraRect.top - bodyRect.top + bookBody.scrollTop;
 
-  for (let i = 0; i < lines.length; i++) {
-    if (!paraEl.isConnected) break; // paragraph was cleared (beat changed)
-    const line = lines[i];
+  const bar = document.createElement('div');
+  bar.className = 'fire-bar';
+  bar.style.cssText = `left:${barLeft}px;top:${paraTopInBody - barH}px;width:${barW}px;height:${barH}px;`;
+  bookBody.appendChild(bar);
 
-    // Reveal up to this line's bottom
-    const revealedBottom = line.bottom - paraRect.top;
-    const clipRem = Math.max(0, paraH - revealedBottom - 2);
-    paraEl.style.clipPath = `inset(0 0 ${clipRem}px 0)`;
+  // Text starts fully clipped (hidden); clip-path expands downward as bar descends
+  paraEl.style.clipPath = 'inset(0 0 100% 0)';
 
-    // Fire bar coordinates relative to bookBody (accounts for scroll)
-    const barLeft   = line.left   - bodyRect.left;
-    const barTop    = line.top    - bodyRect.top + bookBody.scrollTop;
-    const barWidth  = line.right  - line.left;
-    const barHeight = line.bottom - line.top;
+  const startTime = performance.now();
+  const totalMs   = unfurlDur * 1000;
+  let lastEmberY  = -30;
 
-    // Create fire bar
-    const bar = document.createElement('div');
-    bar.className = 'fire-bar';
-    bar.style.cssText = `left:${barLeft}px;top:${barTop - 1}px;width:${barWidth}px;height:${barHeight + 2}px;--sweep-dur:${(lineDur * 0.82).toFixed(3)}s`;
-    bookBody.appendChild(bar);
+  await new Promise(resolve => {
+    const tick = () => {
+      if (!paraEl.isConnected) { bar.remove(); resolve(); return; }
 
-    // Create warm amber overlay behind the bar
-    const warm = document.createElement('div');
-    warm.className = 'line-warm';
-    warm.style.cssText = `left:${barLeft}px;top:${barTop}px;width:${barWidth}px;height:${barHeight}px;--warm-dur:${(lineDur * 0.95).toFixed(3)}s`;
-    bookBody.appendChild(warm);
+      const elapsed  = performance.now() - startTime;
+      const progress = Math.min(elapsed / totalMs, 1);
+      const currentY = progress * paraH; // how far (px) the bar has traveled
 
-    // Spawn embers progressively as the bar sweeps
-    const lineStartTime = performance.now();
-    const sweepDurMs    = lineDur * 0.82 * 1000;
-    let lastEmberX = barLeft - 20;
-    let rafId;
+      // Slide fire bar downward
+      bar.style.top = `${paraTopInBody + currentY - barH * 0.5}px`;
 
-    const emitEmbers = () => {
-      const elapsed  = performance.now() - lineStartTime;
-      const progress = Math.min(elapsed / sweepDurMs, 1);
-      const curX     = barLeft + barWidth * progress;
-      if (curX - lastEmberX > 11) {
-        lastEmberX = curX;
-        spawnEmberAt(curX, barTop + barHeight * 0.35, bookBody);
+      // Reveal text above the bar (everything the bar has already passed)
+      const clipBottom = Math.max(0, paraH - currentY);
+      paraEl.style.clipPath = `inset(0 0 ${clipBottom}px 0)`;
+
+      // Spawn embers from the bar's leading edge as it descends
+      if (currentY - lastEmberY > 11) {
+        lastEmberY = currentY;
+        const numEmbers = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < numEmbers; i++) {
+          const ex = barLeft + 6 + Math.random() * paraW;
+          spawnEmberAt(ex, paraTopInBody + currentY - 2, bookBody);
+        }
       }
-      if (progress < 1) rafId = requestAnimationFrame(emitEmbers);
+
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        // Fully burnt through — lift clip and fade the bar out
+        paraEl.style.clipPath = 'none';
+        bar.style.transition = 'opacity 0.22s';
+        bar.style.opacity = '0';
+        setTimeout(() => { bar.remove(); resolve(); }, 260);
+      }
     };
-    requestAnimationFrame(emitEmbers);
+    requestAnimationFrame(tick);
+  });
 
-    await sleep(lineDur * 1000);
-
-    cancelAnimationFrame(rafId);
-    bar.style.transition = 'opacity 0.14s';
-    bar.style.opacity = '0';
-    setTimeout(() => { bar.remove(); warm.remove(); }, 180);
-  }
-
-  // Fully revealed — remove clip mask
-  paraEl.style.clipPath = 'none';
-  paraEl.classList.replace('para-unfurling','para-done');
+  paraEl.classList.replace('para-unfurling', 'para-done');
 }
 
 // ─────────────────────────────────────────────
@@ -992,7 +969,8 @@ async function designVoice(name, description){
     const d = await r.json();
     if(d.voiceId){
       S.voiceMap[key] = d.voiceId;
-      console.log(`[client] Voice for ${name} (key="${key}"): ${d.voiceId} (${d.method||'?'})`);
+      if(d.voiceSettings) S.settingsMap[key] = d.voiceSettings;
+      console.log(`[client] Voice for ${name} (key="${key}"): ${d.voiceId} (${d.method||'?'})${d.voiceSettings?' [custom settings]':''}`);
     }
   } catch(err){
     console.warn('Voice design failed for', name, err);
@@ -1002,10 +980,12 @@ async function designVoice(name, description){
 // ─────────────────────────────────────────────
 // AUDIO HELPERS
 // ─────────────────────────────────────────────
-async function getTTS(text, voiceId){
+async function getTTS(text, voiceId, voiceSettings){
+  const body = { text, voiceId };
+  if(voiceSettings) body.voiceSettings = voiceSettings;
   const r = await fetch('/spellbound-api/tts', {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ text, voiceId }),
+    body: JSON.stringify(body),
   });
   if(!r.ok) throw new Error('TTS failed');
   return (await r.json()).audio;
@@ -1216,30 +1196,7 @@ async function continueStory(heroText){
   }, 3500);
 
   try {
-    // Start next beat generation immediately (runs in background while hero voice plays)
-    const beatPromise = genBeat(heroText);
-
-    // Play hero's response in their own voice (from chapter 2 onwards)
-    // Chain: cloned voice → pool fallback → narrator (last resort, guaranteed non-null if server ran)
-    if(S.beatNumber >= 2 && !S.muted){
-      const heroVid = S.heroVoiceId || S.heroFallbackVoice || S.narratorVoice;
-      if(heroVid){
-        try {
-          const heroAudio = await getTTS(heroText, heroVid);
-          if(heroAudio){
-            const ha = new Audio(`data:audio/mpeg;base64,${heroAudio}`);
-            S.currentAudio = ha;
-            await new Promise(resolve => {
-              ha.onended = resolve;
-              ha.onerror = resolve;
-              ha.play().catch(resolve);
-            });
-          }
-        } catch(e){ console.warn('[hero voice]', e.message); }
-      }
-    }
-
-    const beat = await beatPromise;
+    const beat = await genBeat(heroText);
     clearInterval(procCycle);
     hideProc();
     await displayBeat(beat);
