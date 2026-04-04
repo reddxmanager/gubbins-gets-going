@@ -192,13 +192,23 @@ const FALLBACK_POOL = [
 
 // ── System Prompt ────────────────────────────────────────────────────
 function sysPrompt(name, age, theme) {
-  const tier = age <= 6 ? 'young' : age <= 10 ? 'middle' : 'teen';
+  // Content restriction prefix based on audience age
+  let contentGuard = '';
+  if (age <= 12) {
+    contentGuard = 'This story is for a young child. Keep content G-rated: no violence, no scary themes, simple vocabulary.\n\n';
+  } else if (age <= 17) {
+    contentGuard = 'This story is for a teenager. Keep content PG-13: no graphic violence, no adult themes.\n\n';
+  }
+  // no contentGuard for age 18+ — unrestricted storytelling
+
+  const tier = age <= 6 ? 'young' : age <= 10 ? 'middle' : age <= 17 ? 'teen' : 'adult';
   const tone = {
     young:  `You are a warm, gentle storyteller for a child aged ${age}. Simple words, short sentences, silly humor. Stakes are low. Animals talk, things are colorful and magical. Max 3 sentences per paragraph. Lots of sensory details.`,
     middle: `You are an exciting adventure storyteller for a child aged ${age}. Vivid language, surprising twists, real tension (age-appropriate). The hero faces genuine challenges requiring courage and cleverness. 3-4 sentences per paragraph. Characters have personality and memorable dialogue.`,
     teen:   `You are a compelling storyteller for a reader aged ${age}. Complex plots, moral ambiguity, real stakes, layered characters. Tension, mystery, humor, and heart. 4-5 sentences per paragraph. Respect the reader's intelligence.`,
+    adult:  `You are a sophisticated storyteller for an adult reader aged ${age}. Rich prose, complex characters, genuine stakes, layered themes. No content restrictions — lean into tension, moral complexity, and literary craft. 4-6 sentences per paragraph.`,
   };
-  return `${tone[tier]}
+  return `${contentGuard}${tone[tier]}
 
 You are generating an interactive storybook. Hero: "${name}". Setting: "${theme}".
 

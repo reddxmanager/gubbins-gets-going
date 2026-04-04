@@ -10,6 +10,7 @@
   <style>
     *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
     :root{
+      color-scheme:dark;
       /* Fixed accent palette */
       --gold:#c9a84c;--gold-glow:#e8c84c;--ruby:#a83232;--forest:#2d5a3d;--sky:#4a6fa5;
       --burn-orange:#e8620a;--burn-amber:#ffb347;
@@ -18,14 +19,17 @@
       /* Theme tokens — DARK by default */
       --card-bg:#1f1912;--card-bg-alt:#171310;
       --text:#e8d8b8;--text-muted:#9a8870;
+      --dot-inactive:rgba(201,168,76,0.22);
       --shadow:rgba(0,0,0,0.4);--page-shadow:rgba(0,0,0,0.6);
       --screen-overlay:radial-gradient(ellipse at center,rgba(20,14,8,0.97),rgba(12,8,5,0.99));
       --input-bg:rgba(255,255,255,0.05);--surface-light:rgba(255,255,255,0.05);
       --proc-bg:rgba(20,15,10,0.94);--placeholder:rgba(200,170,120,0.35);
     }
     body.light-mode{
+      color-scheme:light;
       --card-bg:#faf3e0;--card-bg-alt:#f0e4c8;
       --text:#2c1810;--text-muted:#5a3e2b;
+      --dot-inactive:#c5b49a;
       --shadow:rgba(44,24,16,0.15);--page-shadow:rgba(44,24,16,0.3);
       --screen-overlay:radial-gradient(ellipse at center,rgba(250,243,224,0.96),rgba(240,228,200,0.98));
       --input-bg:rgba(255,255,255,0.6);--surface-light:rgba(250,243,224,0.8);
@@ -42,7 +46,14 @@
     body.mood-silly{--mood-bg:#1a100a;--mood-glow:rgba(220,160,60,0.08)}
     body.mood-spooky{--mood-bg:#0a0a12;--mood-glow:rgba(100,60,180,0.06)}
 
-    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 30% 20%,var(--mood-glow),transparent 60%),radial-gradient(ellipse at 70% 80%,var(--mood-glow),transparent 60%);pointer-events:none;z-index:0;transition:background 2s ease}
+    @keyframes glowBreath{0%,100%{opacity:0.6;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+    @keyframes glowDrift{0%,100%{background-position:30% 20%,70% 80%}33%{background-position:40% 30%,60% 70%}66%{background-position:25% 40%,75% 60%}}
+    @keyframes sparkFloat{0%{opacity:0;transform:translateY(0) scale(0.5)}10%{opacity:0.7}90%{opacity:0.15}100%{opacity:0;transform:translateY(-110vh) scale(0.2)}}
+
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 30% 20%,var(--mood-glow),transparent 60%),radial-gradient(ellipse at 70% 80%,var(--mood-glow),transparent 60%);pointer-events:none;z-index:0;transition:background 2s ease;animation:glowBreath 9s ease-in-out infinite}
+
+    #bgParticles{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+    .spark{position:absolute;border-radius:50%;background:var(--gold);opacity:0;animation:sparkFloat linear infinite}
 
     .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.6s ease;z-index:1;flex-direction:column}
     .screen.active{opacity:1;pointer-events:auto}
@@ -60,9 +71,10 @@
     .secondary-btn:hover{background:rgba(201,168,76,0.1)}
 
     #onboarding{background:var(--screen-overlay)}
+    .gubbins-speech{font-style:italic;font-size:1rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.5rem;padding:0.9rem 1.1rem;border-left:3px solid var(--gold);background:rgba(201,168,76,0.06);border-radius:0 0.5rem 0.5rem 0;text-align:left}
     .step{display:none}.step.active{display:block}
     .step-indicator{display:flex;gap:0.5rem;justify-content:center;margin-bottom:1.5rem}
-    .step-dot{width:10px;height:10px;border-radius:50%;background:var(--card-bg-alt);transition:background 0.3s}
+    .step-dot{width:10px;height:10px;border-radius:50%;background:var(--dot-inactive);transition:background 0.3s}
     .step-dot.active{background:var(--gold)}.step-dot.done{background:var(--forest)}
     .card h2{font-family:'Cinzel',serif;font-size:1.6rem;color:var(--text);margin-bottom:0.3rem}
     .card .hint{font-size:0.95rem;color:var(--text-muted);font-style:italic;margin-bottom:1.5rem}
@@ -111,7 +123,7 @@
     .beat-lbl{font-family:'Quicksand',sans-serif;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.15em;color:var(--gold)}
     .mood-lbl{font-family:'Quicksand',sans-serif;font-size:0.62rem;font-weight:500;color:var(--text-muted);opacity:0.5;text-transform:uppercase;letter-spacing:0.1em}
     .chapter-dots{display:flex;gap:4px;align-items:center;flex:1;flex-wrap:wrap}
-    .ch-dot{width:6px;height:6px;border-radius:50%;background:var(--card-bg-alt);transition:all 0.3s;flex-shrink:0}
+    .ch-dot{width:6px;height:6px;border-radius:50%;background:var(--dot-inactive);transition:all 0.3s;flex-shrink:0}
     .ch-dot.current{background:var(--gold);width:8px;height:8px}
     .ch-dot.done{background:var(--forest)}
     .parent-bar{display:flex;gap:0.4rem;flex-shrink:0}
@@ -286,8 +298,13 @@
 </head>
 <body>
 
+<div id="bgParticles"></div>
+
 <!-- Dark / Light mode toggle -->
-<button id="themeToggle" title="Toggle dark/light mode" aria-label="Toggle dark/light mode">🌙</button>
+<button id="themeToggle" title="Toggle dark/light mode" aria-label="Toggle dark/light mode">
+  <img id="themeIcon" src="moon.png" width="22" height="22" alt="" onerror="this.style.display='none';document.getElementById('themeEmoji').style.display=''">
+  <span id="themeEmoji" style="display:none">🌙</span>
+</button>
 
 <!-- ═══ TITLE ═══ -->
 <div id="title-screen" class="screen active">
@@ -310,23 +327,17 @@
       <div class="step-dot" data-step="2"></div>
     </div>
     <div class="step active" data-step="0">
-      <h2>Who is our hero?</h2>
-      <p class="hint">Every great story needs a great name</p>
+      <h2>Welcome to Spellbound</h2>
+      <p class="gubbins-speech">"Hey hey hey! I'm Gubbins, your magical guide to Spellbound! Tell me a little about yourself and I'll conjure up a story just for you. Fair warning — things might get weird. That's kind of my thing."</p>
       <div class="field">
-        <label>Hero's Name</label>
-        <input type="text" id="inName" placeholder="What shall we call our hero?" maxlength="30" autocomplete="off" />
+        <label>Your Name</label>
+        <input type="text" id="inName" placeholder="What shall we call you?" maxlength="30" autocomplete="off" required />
       </div>
       <div class="field">
-        <label>Age</label>
-        <select id="inAge">
-          <option value="" disabled selected>How old is our hero?</option>
-          <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-          <option value="7">7</option><option value="8">8</option><option value="9">9</option>
-          <option value="10">10</option><option value="11">11</option>
-          <option value="12">12</option><option value="13">13</option>
-        </select>
+        <label>Your Age</label>
+        <input type="number" id="inAge" placeholder="How old are you?" min="5" max="99" required />
       </div>
-      <button class="primary-btn" id="step0Next" disabled>Next</button>
+      <button class="primary-btn" id="step0Next" disabled>Let's Go!</button>
     </div>
     <div class="step" data-step="1">
       <h2>Choose your world</h2>
@@ -463,14 +474,36 @@ function show(id){
 
 // ── Dark / Light mode toggle ──────────────────
 (function(){
-  const btn = document.getElementById('themeToggle');
+  const btn   = document.getElementById('themeToggle');
+  const icon  = document.getElementById('themeIcon');
+  const emoji = document.getElementById('themeEmoji');
+  function setMode(light){
+    document.body.classList.toggle('light-mode', light);
+    if(icon.style.display !== 'none'){
+      icon.src = light ? 'sun.png' : 'moon.png';
+    } else {
+      emoji.textContent = light ? '☀️' : '🌙';
+    }
+  }
   const isLight = localStorage.getItem('sb-theme') === 'light';
-  if (isLight) { document.body.classList.add('light-mode'); btn.textContent = '☀️'; }
+  setMode(isLight);
   btn.addEventListener('click', () => {
-    const light = document.body.classList.toggle('light-mode');
-    btn.textContent = light ? '☀️' : '🌙';
+    const light = !document.body.classList.contains('light-mode');
+    setMode(light);
     localStorage.setItem('sb-theme', light ? 'light' : 'dark');
   });
+})();
+
+// ── Background ember particles ──────────────────
+(function(){
+  const container = document.getElementById('bgParticles');
+  for(let i = 0; i < 22; i++){
+    const s = document.createElement('span');
+    s.className = 'spark';
+    const size = 1.5 + Math.random() * 2.5;
+    s.style.cssText = `left:${Math.random()*100}%;bottom:${-5 + Math.random()*-15}%;width:${size}px;height:${size}px;animation-duration:${10+Math.random()*14}s;animation-delay:${Math.random()*14}s`;
+    container.appendChild(s);
+  }
 })();
 
 // ─────────────────────────────────────────────
@@ -520,7 +553,21 @@ updateLibCount();
 // ─────────────────────────────────────────────
 // SCREEN ROUTING
 // ─────────────────────────────────────────────
-$('#newStoryBtn').onclick = () => { resetOnboarding(); show('onboarding'); };
+const GUBBINS_VOICE = 'SNghxyNMsIYtVY61vKOd';
+const GUBBINS_TEXT  = "Hey hey hey! I'm Gubbins, your magical guide to Spellbound! Tell me a little about yourself and I'll conjure up a story just for you. Fair warning — things might get weird. That's kind of my thing.";
+let gubbinsAudio = null;
+
+async function playGubbinsGreeting() {
+  if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio = null; }
+  try {
+    const b64 = await getTTS(GUBBINS_TEXT, GUBBINS_VOICE);
+    if(!b64) return;
+    gubbinsAudio = new Audio(`data:audio/mpeg;base64,${b64}`);
+    gubbinsAudio.play().catch(() => {});
+  } catch {}
+}
+
+$('#newStoryBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); };
 $('#libraryBtn').onclick  = () => { renderLibrary(); show('library'); };
 
 // ─────────────────────────────────────────────
@@ -540,6 +587,8 @@ function resetOnboarding(){
 }
 
 function goStep(n){
+  // Stop Gubbins greeting when moving past step 0
+  if(n > 0 && gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio = null; }
   document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
   document.querySelector(`.step[data-step="${n}"]`).classList.add('active');
   document.querySelectorAll('.step-dot').forEach((d,i) => {
@@ -549,8 +598,13 @@ function goStep(n){
   });
 }
 
-$('#inName').oninput = () => { $('#step0Next').disabled = !$('#inName').value.trim() || !$('#inAge').value; };
-$('#inAge').onchange  = () => { $('#step0Next').disabled = !$('#inName').value.trim() || !$('#inAge').value; };
+function validateStep0(){
+  const name = $('#inName').value.trim();
+  const age  = parseInt($('#inAge').value);
+  $('#step0Next').disabled = !(name && age >= 5 && age <= 99);
+}
+$('#inName').oninput = validateStep0;
+$('#inAge').oninput  = validateStep0;
 $('#step0Next').onclick = () => goStep(1);
 $('#step1Back').onclick = () => goStep(0);
 $('#step1Next').onclick = () => goStep(2);
@@ -1329,7 +1383,7 @@ function showEnding(finalBeat){
   show('ending');
 }
 
-$('#restartBtn').onclick = () => { resetOnboarding(); show('onboarding'); };
+$('#restartBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); };
 $('#homeBtn').onclick    = () => { document.body.className = ''; show('title-screen'); updateLibCount(); };
 
 // ─────────────────────────────────────────────

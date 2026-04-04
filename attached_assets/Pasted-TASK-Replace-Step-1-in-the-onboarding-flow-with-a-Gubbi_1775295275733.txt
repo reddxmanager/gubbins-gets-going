@@ -1,0 +1,31 @@
+TASK: Replace Step 1 in the onboarding flow with a Gubbins character introduction that collects the user's name and age. Age is used for content filtering in story generation. DO NOT touch animations, the book reading experience, or page turn logic.
+
+SCOPE - ONLY these changes:
+
+1. STEP 1 CONTENT (index.html):
+   Replace Step 1's inner content with:
+   - Heading: "Welcome to Spellbound"
+   - Gubbins welcome text (display as styled paragraph): "Hey hey hey! I'm Gubbins, your magical guide to Spellbound! Tell me a little about yourself and I'll conjure up a story just for you. Fair warning — things might get weird. That's kind of my thing."
+   - A text input field for "Your Name" (required)
+   - A number input field for "Your Age" (required, min 5 max 99)
+   - A "Let's Go!" button that validates both fields are filled, stores name and age in JS variables accessible to the rest of the app, then advances to Step 2
+
+2. TTS GREETING (index.html):
+   When Step 1 loads, fire a TTS request to /spellbound-api/tts using voice_id "JBFqnCBsd6RMkjVDRZzb" to speak the welcome text. Play automatically. If TTS fails, do not block — the text is already visible.
+
+3. PASS NAME AND AGE TO STORY GENERATION (index.html + server.js):
+   - When the user submits their story request, include the name and age in the request body to /spellbound-api/generate
+   - In server.js, read the age from the request body in the /spellbound-api/generate endpoint
+   - If age <= 12: prepend to the story prompt "This story is for a young child. Keep content G-rated, no violence, no scary themes, simple vocabulary."
+   - If age 13-17: prepend "This story is for a teenager. Keep content PG-13, no graphic violence or adult themes."
+   - If age 18+: no content restriction added
+   - Use the name as the hero's name in the story prompt (if the app already collects a hero name in another step, use this name instead and remove the duplicate field from that step)
+
+4. DO NOT:
+   - Add new API endpoints
+   - Change step count or step-dot navigation logic (unless removing a now-redundant hero name field from a later step)
+   - Modify book reading, page turns, or burn animations
+   - Refactor CSS or layout beyond styling the two new input fields to match existing form styling
+   - Add new dependencies
+
+FILES TO MODIFY: artifacts/spellbound/public/index.html, artifacts/spellbound/server.js
