@@ -3246,8 +3246,10 @@
           localStorage.getItem("spellbound_adventures") || "[]",
         );
         const title = beat.adventure_title || `${S.heroName}'s Adventure`;
+        const sid = S.sessionId || Date.now().toString();
         const record = {
-          id: S.sessionId || Date.now().toString(),
+          id: sid,
+          sessionId: sid,
           title,
           heroName: S.heroName,
           age: S.age,
@@ -3259,7 +3261,7 @@
           voiceMap: S.voiceMap,
           isComplete: !!isComplete,
         };
-        const existingIdx = adventures.findIndex((a) => a.id === record.id);
+        const existingIdx = adventures.findIndex((a) => a.sessionId === sid);
         if (existingIdx >= 0) {
           adventures[existingIdx] = record;
         } else {
@@ -3343,7 +3345,14 @@
 
         const narrative = lastBeat.narrative || "";
         const storyText = $("#storyText");
-        storyText.innerHTML = `<p class="resumed-text">${narrative.replace(/\n/g, "</p><p class=\"resumed-text\">")}</p>`;
+        storyText.innerHTML = "";
+        narrative.split("\n").forEach((line) => {
+          if (!line.trim()) return;
+          const p = document.createElement("p");
+          p.className = "resumed-text";
+          p.textContent = line;
+          storyText.appendChild(p);
+        });
 
         const promptTxt = lastBeat.prompt_to_hero || "What do you do?";
         $("#promptTxt").textContent = promptTxt;
