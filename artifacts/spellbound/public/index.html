@@ -267,7 +267,7 @@
         animation: none;
         transform: none;
         left: calc(50% - 140px);
-        top: calc(50% - 80px);
+        top: calc(50% - 140px);
         width: 280px;
         z-index: 3;
       }
@@ -1949,7 +1949,6 @@
             btn.classList.add("selected");
             selectedTheme = btn.dataset.theme;
             $("#step1Next").disabled = false;
-            playGubbinsHereWeGo();
           };
         });
 
@@ -2109,6 +2108,30 @@
       }
 
       // ─────────────────────────────────────────────
+      // GUBBINS HOST QUIPS (pre-baked MP3s)
+      // ─────────────────────────────────────────────
+      const GUBBINS_QUIP_COUNT = 20;
+      let lastQuipIdx = -1;
+
+      async function playGubbinsQuip() {
+        if (S.muted) return;
+        let idx = Math.floor(Math.random() * GUBBINS_QUIP_COUNT) + 1;
+        if (idx === lastQuipIdx) idx = (idx % GUBBINS_QUIP_COUNT) + 1;
+        lastQuipIdx = idx;
+        const padded = String(idx).padStart(2, "0");
+        try {
+          const a = new Audio("/gubbins/quip" + padded + ".mp3");
+          await new Promise((resolve) => {
+            a.play().catch(() => { resolve(); });
+            a.onended = resolve;
+            a.onerror = resolve;
+          });
+        } catch (e) {
+          console.warn("[gubbins] quip failed:", e);
+        }
+      }
+
+      // ─────────────────────────────────────────────
       // START ADVENTURE
       // ─────────────────────────────────────────────
       async function startAdventure() {
@@ -2123,6 +2146,7 @@
         S.voiceDesignPromises = {};
         show("loading");
         startLoadingCycle("Opening your story…");
+        playGubbinsHereWeGo();
         try {
           const beat = await genBeat(null);
           stopLoadingCycle();
@@ -2975,7 +2999,11 @@
         }, 3500);
 
         try {
+          // Play a Gubbins quip while the next beat is being generated
+          const quipPromise = playGubbinsQuip();
           const beat = await genBeat(heroText);
+          // Wait for quip to finish before showing the beat
+          await quipPromise;
           clearInterval(procCycle);
           hideProc();
           await displayBeat(beat);
