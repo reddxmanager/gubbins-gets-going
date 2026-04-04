@@ -2999,7 +2999,7 @@
           S.currentMood = null;
           const lastBeat =
             S.history.length > 0 ? S.history[S.history.length - 1].beat : null;
-          if (lastBeat) saveAdventure(lastBeat);
+          if (lastBeat) saveAdventure(lastBeat, true);
           document.body.className = "";
           show("title-screen");
         }
@@ -3287,17 +3287,20 @@
         }
         list.innerHTML = adventures
           .map(
-            (a, i) => `
+            (a, i) => {
+              const inProgress = a.isComplete === false;
+              return `
     <li class="lib-item" data-idx="${i}">
       <div>
-        <div class="lib-title">${a.title}${!a.isComplete ? ' <span class="lib-badge">In Progress</span>' : ""}</div>
+        <div class="lib-title">${a.title}${inProgress ? ' <span class="lib-badge">In Progress</span>' : ""}</div>
         <div class="lib-meta">${a.heroName} | ${a.beats} chapter${a.beats !== 1 ? "s" : ""} | ${a.date}</div>
       </div>
       <div class="lib-actions">
-        ${!a.isComplete ? `<button class="lib-resume" data-idx="${i}" title="Resume">Resume</button>` : ""}
+        ${inProgress ? `<button class="lib-resume" data-idx="${i}" title="Resume">Resume</button>` : ""}
         <button class="lib-del" data-idx="${i}" title="Delete">&times;</button>
       </div>
-    </li>`,
+    </li>`;
+            }
           )
           .join("");
         list.querySelectorAll(".lib-resume").forEach((btn) => {
