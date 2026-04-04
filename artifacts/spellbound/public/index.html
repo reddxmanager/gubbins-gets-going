@@ -58,7 +58,30 @@
     .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.6s ease;z-index:1;flex-direction:column}
     .screen.active{opacity:1;pointer-events:auto}
 
-    .card{background:var(--card-bg);border:2px solid var(--gold);border-radius:1rem;padding:2.5rem 2rem;max-width:500px;width:92%;box-shadow:0 4px 24px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.5);text-align:center;overflow-y:auto;max-height:92vh}
+    .card{background:var(--card-bg);border:2px solid var(--gold);border-radius:1rem;padding:2.5rem 2rem;max-width:500px;width:92%;box-shadow:0 4px 24px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.5);text-align:center;overflow-y:auto;max-height:92vh;position:relative;z-index:2}
+
+    /* ── Gubbins character ── */
+    #gubbins{position:absolute;width:130px;z-index:1;pointer-events:none;left:50%;top:50%;animation:gubbinsFloat 26s ease-in-out infinite}
+    .gubbins-body{width:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.4))}
+    .gubbins-body img{width:100%;height:auto;display:block}
+    #gubbins.talking .gubbins-body{animation:gubbinsBounce 0.38s ease-in-out infinite}
+    @keyframes gubbinsFloat{
+      0%   {transform:translate(-370px,-60px)  rotate(-6deg) scale(0.92)}
+      11%  {transform:translate(-260px,-300px) rotate(8deg)  scale(1.00)}
+      18%  {transform:translate(-240px,-230px) rotate(4deg)  scale(0.98)}
+      27%  {transform:translate(-60px, -370px) rotate(5deg)  scale(1.04)}
+      39%  {transform:translate(180px, -290px) rotate(-4deg) scale(0.97)}
+      50%  {transform:translate(270px, -60px)  rotate(-8deg) scale(0.93)}
+      57%  {transform:translate(150px,  100px) rotate(-5deg) scale(0.99)}
+      65%  {transform:translate(40px,   230px) rotate(6deg)  scale(1.03)}
+      76%  {transform:translate(-60px,  260px) rotate(3deg)  scale(1.00)}
+      87%  {transform:translate(-280px, 180px) rotate(-7deg) scale(0.96)}
+      100% {transform:translate(-370px,-60px)  rotate(-6deg) scale(0.92)}
+    }
+    @keyframes gubbinsBounce{
+      0%,100%{transform:translateY(0) scale(1)}
+      50%    {transform:translateY(-9px) scale(1.06)}
+    }
 
     #title-screen{background:var(--screen-overlay)}
     .logo{font-family:'Cinzel',serif;font-size:3.2rem;color:var(--text);letter-spacing:0.1em;margin-bottom:0.2rem;line-height:1.1}
@@ -320,6 +343,11 @@
 
 <!-- ═══ ONBOARDING ═══ -->
 <div id="onboarding" class="screen">
+  <div id="gubbins" aria-hidden="true">
+    <div class="gubbins-body">
+      <img id="gubbinsImg" src="voice/blob.png" alt="">
+    </div>
+  </div>
   <div class="card">
     <div class="step-indicator" id="stepIndicator">
       <div class="step-dot active" data-step="0"></div>
@@ -550,24 +578,56 @@ function updateLibCount(){
 }
 updateLibCount();
 
-// ─────────────────────────────────────────────
-// SCREEN ROUTING
-// ─────────────────────────────────────────────
-const GUBBINS_VOICE = 'SNghxyNMsIYtVY61vKOd';
-const GUBBINS_TEXT  = "Hey hey hey! I'm Gubbins, your magical guide to Spellbound! Tell me a little about yourself and I'll conjure up a story just for you. Fair warning — things might get weird. That's kind of my thing.";
+// ─── Gubbins local audio system ───────────────────────────────────────────
 let gubbinsAudio = null;
+let idleTimer    = null;
 
-async function playGubbinsGreeting() {
-  if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio = null; }
-  try {
-    const b64 = await getTTS(GUBBINS_TEXT, GUBBINS_VOICE);
-    if(!b64) return;
-    gubbinsAudio = new Audio(`data:audio/mpeg;base64,${b64}`);
-    gubbinsAudio.play().catch(() => {});
-  } catch {}
+const gubbinsEl  = document.getElementById('gubbins');
+const gubbinsImg = document.getElementById('gubbinsImg');
+
+function playGubbinsAudio(src) {
+  if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
+  const au = new Audio(src + '?v=1');
+  gubbinsAudio = au;
+  gubbinsImg.src = 'voice/gubbins-talking.gif?' + Date.now();
+  gubbinsEl.classList.add('talking');
+  au.play().catch(() => {});
+  au.onended = () => {
+    gubbinsImg.src = 'voice/blob.png';
+    gubbinsEl.classList.remove('talking');
+    if(gubbinsAudio === au) gubbinsAudio = null;
+  };
 }
 
-$('#newStoryBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); };
+function playGubbinsGreeting()  { playGubbinsAudio('voice/gubbins.mp3'); }
+function playGubbinsHereWeGo()  { playGubbinsAudio('voice/herewego.mp3'); }
+function playGubbinsIdle()      { playGubbinsAudio('voice/idle.mp3'); }
+
+function stopGubbinsAudio() {
+  if(gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
+  gubbinsImg.src = 'voice/blob.png';
+  gubbinsEl.classList.remove('talking');
+}
+
+function startIdleTimer() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if(document.getElementById('onboarding').classList.contains('active')
+       && (!gubbinsAudio || gubbinsAudio.ended || gubbinsAudio.paused)) {
+      playGubbinsIdle();
+    }
+  }, 60000);
+}
+
+function resetIdleTimer() {
+  if(document.getElementById('onboarding').classList.contains('active')) startIdleTimer();
+}
+
+document.addEventListener('click',      resetIdleTimer, true);
+document.addEventListener('keydown',    resetIdleTimer, true);
+document.addEventListener('touchstart', resetIdleTimer, {passive:true,capture:true});
+
+$('#newStoryBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); startIdleTimer(); };
 $('#libraryBtn').onclick  = () => { renderLibrary(); show('library'); };
 
 // ─────────────────────────────────────────────
@@ -587,8 +647,8 @@ function resetOnboarding(){
 }
 
 function goStep(n){
-  // Stop Gubbins greeting when moving past step 0
-  if(n > 0 && gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio = null; }
+  // Stop Gubbins greeting when moving back to step 0 (going fwd is handled by caller)
+  if(n === 0 && gubbinsAudio){ gubbinsAudio.pause(); gubbinsAudio.onended = null; gubbinsAudio = null; }
   document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
   document.querySelector(`.step[data-step="${n}"]`).classList.add('active');
   document.querySelectorAll('.step-dot').forEach((d,i) => {
@@ -605,7 +665,7 @@ function validateStep0(){
 }
 $('#inName').oninput = validateStep0;
 $('#inAge').oninput  = validateStep0;
-$('#step0Next').onclick = () => goStep(1);
+$('#step0Next').onclick = () => { goStep(1); playGubbinsHereWeGo(); };
 $('#step1Back').onclick = () => goStep(0);
 $('#step1Next').onclick = () => goStep(2);
 $('#step2Back').onclick = () => goStep(1);
@@ -719,6 +779,8 @@ function stopLoadingCycle(){
 // START ADVENTURE
 // ─────────────────────────────────────────────
 async function startAdventure(){
+  stopGubbinsAudio();
+  clearTimeout(idleTimer);
   S.heroName   = $('#inName').value.trim();
   S.age        = parseInt($('#inAge').value);
   S.theme      = selectedTheme;
@@ -1383,7 +1445,7 @@ function showEnding(finalBeat){
   show('ending');
 }
 
-$('#restartBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); };
+$('#restartBtn').onclick = () => { resetOnboarding(); show('onboarding'); playGubbinsGreeting(); startIdleTimer(); };
 $('#homeBtn').onclick    = () => { document.body.className = ''; show('title-screen'); updateLibCount(); };
 
 // ─────────────────────────────────────────────
