@@ -1,0 +1,117 @@
+PRIORITY 3: SCENE IMAGES (Unsplash + Server Cache)
+Images are cached by mood+theme combo. After the first fetch,
+identical combos serve instantly from memory. ~48 unique combos max
+means you'll burn at most 48 Unsplash requests total across ALL users.
+
+PATCH 3A: Add Unsplash key to environment
+File: .env (add this line):
+UNSPLASH_ACCESS_KEY=your_key_here
+Sign up at https://unsplash.com/developers, create a free app, copy the Access Key.
+
+PATCH 3B: Add cached scene image endpoint (server.js)
+FIND (the Sound Effects endpoint):
+javascript// ── Sound Effects ────────────────────────────────────────────────────
+INSERT THIS BLOCK ABOVE IT:
+javascript// ── Scene Image (Unsplash, cached) ──────────────────────────────────
+const UNSPLASH_KEY = process.env.UNSPLASH_ACCESS_KEY;
+const sceneCache = new Map(); // "mood|theme" → { url, credit }
+
+app.get('/spellbound-api/scene-image', async (req, res) => {
+  if(!UNSPLASH_KEY) return res.json({ url:null });
+  try {
+    const mood  = (req.query.mood  || '').toLowerCase().trim();
+    const theme = (req.query.theme || '').toLowerCase().trim();
+    const cacheKey = mood + '|' + theme;
+
+    // Serve from cache if available
+    if(sceneCache.has(cacheKey)){
+      return res.json(sceneCache.get(cacheKey));
+    }
+
+    const moodKeywords = {
+      wonder:'magical enchanted glowing',
+      tension:'dark stormy dramatic',
+      action:'epic fire explosion',
+      calm:'peaceful serene nature',
+      mysterious:'foggy mysterious shadows',
+      triumphant:'golden sunrise victory',
+      silly:'colorful whimsical bright',
+      spooky:'haunted dark gothic',
+    };
+    const q = ((moodKeywords[mood] || 'fantasy') + ' ' + theme).trim();
+
+    const r = await fetch(
+      `https://api.unsplash.com/photos/random?query=${encodeURIComponent(q)}&orientation=landscape&content_filter=high&client_id=${UNSPLASH_KEY}`
+    );
+    if(!r.ok){
+      console.warn('[scene-img] Unsplash:', r.status);
+      const fallback = { url:null, credit:null };
+      sceneCache.set(cacheKey, fallback);
+      return res.json(fallback);
+    }
+    const d = await r.json();
+    const result = {
+      url: d.urls?.small || d.urls?.regular || null,
+      credit: d.user?.name || null,
+    };
+    sceneCache.set(cacheKey, result);
+    console.log(`[scene-img] Cached "${cacheKey}" → ${result.url ? 'OK' : 'null'}`);
+    res.json(result);
+  } catch(err){
+    console.warn('[scene-img]', err.message);
+    res.json({ url:null });
+  }
+});
+
+PATCH 3C: Add scene image CSS (index.html)
+FIND (around line 137):
+css    .book-body-wrap{flex:1;overflow:hidden;position:relative;z-index:2;perspective:1600px;perspective-origin:30% 50%}
+INSERT THIS BLOCK ABOVE IT:
+css    .scene-img-wrap{position:relative;width:100%;max-height:160px;overflow:hidden;border-bottom:1px solid rgba(201,168,76,0.2)}
+    .scene-img{width:100%;height:160px;object-fit:cover;display:block;opacity:0;transition:opacity 1.2s ease;filter:brightness(0.65) saturate(0.8)}
+    .scene-img.loaded{opacity:1}
+    .scene-credit{position:absolute;bottom:4px;right:8px;font-size:0.6rem;color:rgba(255,255,255,0.4);font-family:'Quicksand',sans-serif}
+
+PATCH 3D: Add scene image HTML (index.html)
+FIND (around line 409-411):
+html    <div class="book-body-wrap">
+      <div class="book-body" id="bookBody">
+        <div class="story-text" id="storyText"></div>
+REPLACE with:
+html    <div class="scene-img-wrap" id="sceneWrap" style="display:none">
+      <img class="scene-img" id="sceneImg" alt="" />
+      <span class="scene-credit" id="sceneCredit"></span>
+    </div>
+    <div class="book-body-wrap">
+      <div class="book-body" id="bookBody">
+        <div class="story-text" id="storyText"></div>
+
+PATCH 3E: Fetch scene image per beat (index.html)
+FIND in displayBeat() — the SFX block. Specifically find:
+javascript  // Stop any previous SFX
+  if(S.sfxAudio){ S.sfxAudio.pause(); S.sfxAudio = null; }
+INSERT THIS BLOCK ABOVE IT:
+javascript  // Fetch scene image (cached on server, non-blocking)
+  const sceneWrap = $('#sceneWrap');
+  const sceneImg = $('#sceneImg');
+  const sceneCredit = $('#sceneCredit');
+  sceneWrap.style.display = 'none';
+  sceneImg.classList.remove('loaded');
+
+  const imgParams = new URLSearchParams({ mood: beat.mood || '', theme: S.theme || '' });
+  fetch('/spellbound-api/scene-image?' + imgParams)
+    .then(r => r.json()).then(d => {
+      if(d.url){
+        sceneImg.onload = () => {
+          sceneWrap.style.display = 'block';
+          requestAnimationFrame(() => sceneImg.classList.add('loaded'));
+        };
+        sceneImg.onerror = () => { sceneWrap.style.display = 'none'; };
+        sceneImg.src = d.url;
+        sceneCredit.textContent = d.credit ? 'Photo: ' + d.credit : '';
+      }
+    }).catch(()=>{});
+
+
+QUICK REFERENCE: Total API costs per story playthrough
+FeatureAPI Calls per 15-beat storyCostStory generation15 (Anthropic)~$0.10TTS narration~45 paragraphs (ElevenLabs)Per planSound effects15 beats (ElevenLabs)Per planGubbins quips0 (pre-baked MP3s)$0Scene images0-48 total ever (cached)Free

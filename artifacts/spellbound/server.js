@@ -629,6 +629,56 @@ app.post("/spellbound-api/tts", async (req, res) => {
   }
 });
 
+// ── Scene Image (Unsplash, cached) ──────────────────────────────────
+const UNSPLASH_KEY = process.env.UNSPLASH_ACCESS_KEY;
+const sceneCache = new Map(); // "mood|theme" → { url, credit }
+
+app.get('/spellbound-api/scene-image', async (req, res) => {
+  if (!UNSPLASH_KEY) return res.json({ url: null });
+  try {
+    const mood  = (req.query.mood  || '').toLowerCase().trim();
+    const theme = (req.query.theme || '').toLowerCase().trim();
+    const cacheKey = mood + '|' + theme;
+
+    if (sceneCache.has(cacheKey)) {
+      return res.json(sceneCache.get(cacheKey));
+    }
+
+    const moodKeywords = {
+      wonder:      'magical enchanted glowing',
+      tension:     'dark stormy dramatic',
+      action:      'epic fire explosion',
+      calm:        'peaceful serene nature',
+      mysterious:  'foggy mysterious shadows',
+      triumphant:  'golden sunrise victory',
+      silly:       'colorful whimsical bright',
+      spooky:      'haunted dark gothic',
+    };
+    const q = ((moodKeywords[mood] || 'fantasy') + ' ' + theme).trim();
+
+    const r = await fetch(
+      `https://api.unsplash.com/photos/random?query=${encodeURIComponent(q)}&orientation=landscape&content_filter=high&client_id=${UNSPLASH_KEY}`
+    );
+    if (!r.ok) {
+      console.warn('[scene-img] Unsplash:', r.status);
+      const fallback = { url: null, credit: null };
+      sceneCache.set(cacheKey, fallback);
+      return res.json(fallback);
+    }
+    const d = await r.json();
+    const result = {
+      url:    d.urls?.small || d.urls?.regular || null,
+      credit: d.user?.name || null,
+    };
+    sceneCache.set(cacheKey, result);
+    console.log(`[scene-img] Cached "${cacheKey}" → ${result.url ? 'OK' : 'null'}`);
+    res.json(result);
+  } catch (err) {
+    console.warn('[scene-img]', err.message);
+    res.json({ url: null });
+  }
+});
+
 // ── Sound Effects ────────────────────────────────────────────────────
 app.post('/spellbound-api/sfx', async (req, res) => {
   try {
