@@ -629,6 +629,32 @@ app.post("/spellbound-api/tts", async (req, res) => {
   }
 });
 
+// ── Sound Effects ────────────────────────────────────────────────────
+app.post('/spellbound-api/sfx', async (req, res) => {
+  try {
+    const { text } = req.body;
+    if(!text) return res.status(400).json({ error:'Missing text' });
+    const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
+      method:'POST',
+      headers: { 'xi-api-key':EL, 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        text: text.slice(0, 200),
+        duration_seconds: 4.0,
+        prompt_influence: 0.4,
+      }),
+    });
+    if(!r.ok){
+      console.warn('[sfx] Generation failed:', r.status);
+      return res.status(500).json({ error:'SFX failed' });
+    }
+    const buf = await r.arrayBuffer();
+    res.json({ audio: Buffer.from(buf).toString('base64') });
+  } catch(err){
+    console.error('[sfx]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── STT ──────────────────────────────────────────────────────────────
 app.post("/spellbound-api/stt", async (req, res) => {
   try {

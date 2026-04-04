@@ -1750,6 +1750,8 @@
         musicAudio: null,
         currentMood: null,
         musicEnabled: true,
+        sfxAudio: null,
+        sfxPromise: null,
       };
 
       // Fetch hero fallback voice (and narrator) from server at startup
@@ -2183,6 +2185,17 @@
           }
         }
 
+        // Stop previous SFX; kick off background fetch for this beat's SFX
+        if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
+        S.sfxPromise = null;
+        if (beat.sfx_prompt && !S.muted) {
+          S.sfxPromise = fetch('/spellbound-api/sfx', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: beat.sfx_prompt }),
+          }).then(r => r.ok ? r.json() : null).catch(() => null);
+        }
+
         // PAGE ROLL ANIMATION
         const bookBody = $("#bookBody");
         bookBody.classList.add("page-exiting");
@@ -2369,6 +2382,19 @@
         for (let i = 0; i < paragraphs.length; i++) {
           const para = paragraphs[i];
           const audioData = await ttsPromises[i];
+
+          // At the first paragraph, fire SFX non-blockingly (fetch ran during page animation)
+          if (i === 0 && S.sfxPromise) {
+            S.sfxPromise.then((d) => {
+              if (d && d.audio && !S.muted) {
+                const sfx = new Audio("data:audio/mpeg;base64," + d.audio);
+                sfx.volume = 0.3;
+                sfx.play().catch(() => {});
+                S.sfxAudio = sfx;
+              }
+              S.sfxPromise = null;
+            });
+          }
 
           if (S.muted || !audioData) {
             para.el.classList.remove("para-pending");
