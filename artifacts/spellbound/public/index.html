@@ -271,6 +271,16 @@
         width: 280px;
         z-index: 3;
       }
+      /* Parked behind upper-left of the book during narration */
+      #gubbins.parked {
+        animation: none;
+        transform: none;
+        left: calc(50% - 490px);
+        top: 5vh;
+        width: 88px;
+        z-index: 1;
+        transition: left 0.45s ease, top 0.45s ease, width 0.45s ease;
+      }
       @keyframes gubbinsFloat {
         0% {
           transform: translate(-370px, -60px) rotate(-6deg) scale(0.92);
@@ -661,6 +671,7 @@
         flex-direction: column;
         overflow: hidden;
         position: relative;
+        z-index: 2;
       }
       .book::before {
         content: "";
@@ -1880,12 +1891,19 @@
 
       function gubbinsShowTalking() {
         // Kill the orbit, snap to centre above the card, show mouth overlay
+        gubbinsEl.classList.remove("parked");
         gubbinsEl.classList.add("fc", "talking");
       }
 
-      function gubbinsRestoreOrbit() {
-        // Resume orbit, hide mouth overlay
+      function gubbinsShowParked() {
+        // Tuck Gubbins behind the upper-left of the book during narration
         gubbinsEl.classList.remove("fc", "talking");
+        gubbinsEl.classList.add("parked");
+      }
+
+      function gubbinsRestoreOrbit() {
+        // Resume orbit, hide mouth overlay and parked state
+        gubbinsEl.classList.remove("fc", "talking", "parked");
       }
 
       function playGubbinsAudio(src) {
@@ -2520,6 +2538,9 @@
           }
         });
 
+        // Park Gubbins behind the book while narration plays
+        gubbinsShowParked();
+
         // Play paragraphs in sequence with line-by-line fire reveal
         for (let i = 0; i < paragraphs.length; i++) {
           const para = paragraphs[i];
@@ -2577,6 +2598,9 @@
 
           await revealPromise.catch(() => {});
         }
+
+        // Narration done — unpark Gubbins
+        gubbinsRestoreOrbit();
 
         // Ending check
         if (beat.is_ending || narrative.includes("[THE END]")) {
