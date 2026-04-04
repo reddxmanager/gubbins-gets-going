@@ -61,10 +61,14 @@
     .card{background:var(--card-bg);border:2px solid var(--gold);border-radius:1rem;padding:2.5rem 2rem;max-width:500px;width:92%;box-shadow:0 4px 24px var(--shadow),inset 0 1px 0 rgba(255,255,255,0.5);text-align:center;overflow-y:auto;max-height:92vh;position:relative;z-index:2}
 
     /* ── Gubbins character ── */
-    #gubbins{position:absolute;width:130px;z-index:1;pointer-events:none;left:50%;top:50%;animation:gubbinsFloat 26s ease-in-out infinite}
-    .gubbins-body{width:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.4))}
-    .gubbins-body img{width:100%;height:auto;display:block}
+    #gubbins{position:absolute;width:130px;z-index:1;pointer-events:none;left:50%;top:50%;animation:gubbinsFloat 26s ease-in-out infinite;transition:width 0.25s ease}
+    .gubbins-body{width:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,0.4));position:relative}
+    #gubbinsBlob{width:100%;height:auto;display:block}
+    .gubbins-mouth{position:absolute;top:0;left:0;width:100%;height:auto;display:none}
+    #gubbins.talking .gubbins-mouth{display:block}
     #gubbins.talking .gubbins-body{animation:gubbinsBounce 0.38s ease-in-out infinite}
+    /* Front-and-centre while speaking — higher specificity kills the orbit */
+    #gubbins.fc{animation:none;transform:none;left:calc(50% - 140px);top:calc(50% - 80px);width:280px;z-index:3}
     @keyframes gubbinsFloat{
       0%   {transform:translate(-370px,-60px)  rotate(-6deg) scale(0.92)}
       11%  {transform:translate(-260px,-300px) rotate(8deg)  scale(1.00)}
@@ -345,7 +349,8 @@
 <div id="onboarding" class="screen">
   <div id="gubbins" aria-hidden="true">
     <div class="gubbins-body">
-      <img id="gubbinsImg" src="voice/blob.png" alt="">
+      <img id="gubbinsBlob" src="voice/blob.png" alt="">
+      <img id="gubbinsMouth" class="gubbins-mouth" src="voice/gubbins-talking.gif" alt="">
     </div>
   </div>
   <div class="card">
@@ -582,27 +587,16 @@ updateLibCount();
 let gubbinsAudio = null;
 let idleTimer    = null;
 
-const gubbinsEl  = document.getElementById('gubbins');
-const gubbinsImg = document.getElementById('gubbinsImg');
-
-// Preload the talking GIF so there's no blank flash on first switch
-(new Image()).src = 'voice/gubbins-talking.gif';
+const gubbinsEl    = document.getElementById('gubbins');
 
 function gubbinsShowTalking() {
-  // Pause orbit and snap to centre, above the card
-  gubbinsEl.style.animationPlayState = 'paused';
-  gubbinsEl.style.transform  = 'translate(-65px, -65px)';
-  gubbinsEl.style.zIndex     = '3';
-  gubbinsImg.src = 'voice/gubbins-talking.gif';
-  gubbinsEl.classList.add('talking');
+  // Kill the orbit, snap to centre above the card, show mouth overlay
+  gubbinsEl.classList.add('fc', 'talking');
 }
 
 function gubbinsRestoreOrbit() {
-  gubbinsImg.src = 'voice/blob.png';
-  gubbinsEl.classList.remove('talking');
-  gubbinsEl.style.transform  = '';
-  gubbinsEl.style.zIndex     = '';
-  gubbinsEl.style.animationPlayState = '';
+  // Resume orbit, hide mouth overlay
+  gubbinsEl.classList.remove('fc', 'talking');
 }
 
 function playGubbinsAudio(src) {
