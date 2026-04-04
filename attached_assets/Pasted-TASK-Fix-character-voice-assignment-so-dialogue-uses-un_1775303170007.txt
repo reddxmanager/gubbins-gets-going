@@ -1,0 +1,65 @@
+TASK: Fix character voice assignment so dialogue uses unique character voices instead of the narrator. The root cause is a race condition where TTS pre-fetching starts before voice design completes, and name mismatches between new_characters keys and dialogue speaker tags.
+
+SCOPE — ONLY these changes in the two files listed below:
+
+═══ FIX 1: AWAIT ALL VOICE DESIGNS BEFORE TTS PRE-FETCH (index.html) ═══
+
+In the displayBeat() function, AFTER the loop that starts voice design promises for new_characters (around line 754-762), and BEFORE the "Pre-fetch TTS for all paragraphs" block (around line 858), add this:
+
+    // Wait for ALL pending voice designs to finish before fetching TTS
+    const pendingDesigns = Object.values(S.voiceDesignPromises).filter(p => p);
+    if(pendingDesigns.length > 0){
+      await Promise.allSettled(pendingDesigns);
+    }
+
+This ensures voiceMap is populated before any TTS call fires.
+
+═══ FIX 2: ALSO DESIGN VOICES FROM DIALOGUE TAGS BEFORE TTS (index.html) ═══
+
+After building the paragraphs array (after the for-loop at ~line 784-801) and BEFORE the TTS pre-fetch, add a second pass that registers any dialogue speakers not already in voiceMap:
+
+    // Register voices for dialogue speakers not in new_characters
+    for(const para of paragraphs){
+      if(para.speaker){
+        const spkLower = para.speaker.toLowerCase();
+        // Check exact and fuzzy match
+        const hasExact = S.voiceMap[spkLower] || S.voiceDesignPromises[spkLower];
+        const hasFuzzy = !hasExact && (
+          Object.keys(S.voiceMap).some(k => spkLower.includes(k) || k.includes(spkLower)) ||
+          Object.keys(S.voiceDesignPromises).some(k => spkLower.includes(k) || k.includes(spkLower))
+        );
+        if(!hasExact && !hasFuzzy){
+          S.voiceDesignPromises[spkLower] = designVoice(para.speaker, 'Character named ' + para.speaker + ' in an adventure story');
+        }
+      }
+    }
+    // Now wait for ALL voice designs (including ones just started)
+    await Promise.allSettled(Object.values(S.voiceDesignPromises).filter(p => p));
+
+═══ FIX 3: IMPROVE NAME NORMALIZATION ON SERVER (server.js) ═══
+
+In the /spellbound-api/voice-design endpoint, after computing cacheKey, also store the voice under ALL individual words of the character name so fuzzy matching has more to work with:
+
+After the line: voiceCache.set(cacheKey, voiceId);  (this appears twice — once for designed voices and once for pool assignment)
+
+Add after EACH occurrence:
+    // Also cache under individual name words for fuzzy matching
+    for(const word of cacheKey.split(/\s+/)){
+      if(word.length > 2 && !voiceCache.has(word)) voiceCache.set(word, voiceId);
+    }
+
+═══ FIX 4: ADD DEBUG LOGGING (index.html) ═══
+
+In resolveVoiceId(), at the very start (after the "if(!para.speaker)" line), add:
+    console.log(`[voice-resolve] Looking up "${para.speaker}" | voiceMap keys:`, Object.keys(S.voiceMap), '| designPromise keys:', Object.keys(S.voiceDesignPromises));
+
+DO NOT:
+- Change the narrative parsing regex
+- Modify TTS endpoint logic
+- Change voice pool loading
+- Touch animations, page turns, burn effects, music, or dark mode
+- Add new API endpoints
+- Add new dependencies
+- Restructure HTML layout
+
+FILES TO MODIFY: artifacts/spellbound/public/index.html, artifacts/spellbound/server.js

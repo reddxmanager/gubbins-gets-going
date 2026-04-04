@@ -297,6 +297,7 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
             const vd = await cr.json();
             if (vd.voice_id) {
               voiceCache.set(cacheKey, vd.voice_id);
+              for(const word of cacheKey.split(/\s+/)){ if(word.length > 2 && !voiceCache.has(word)) voiceCache.set(word, vd.voice_id); }
               console.log(`[voice] Designed ${characterName}: ${vd.voice_id}`);
               return res.json({ voiceId:vd.voice_id, method:'designed' });
             }
@@ -308,6 +309,7 @@ app.post('/spellbound-api/voice-design', async (req, res) => {
     // Fallback: assign from live pool
     const voiceId = assignVoice(description);
     voiceCache.set(cacheKey, voiceId);
+    for(const word of cacheKey.split(/\s+/)){ if(word.length > 2 && !voiceCache.has(word)) voiceCache.set(word, voiceId); }
     const voiceName = [...charVoicePool,...FALLBACK_POOL].find(v => v.id === voiceId)?.name || voiceId.slice(0,6);
     const voiceSettings = voiceSettingsFor(description);
     console.log(`[voice] Assigned "${voiceName}" to ${characterName}${voiceSettings?' [custom settings]':''}`);

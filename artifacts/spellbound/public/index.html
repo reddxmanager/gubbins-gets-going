@@ -896,12 +896,34 @@ async function displayBeat(beat){
   }
   console.log(`[parse] beat ${beat.beat_number}: ${paragraphs.length} paras, ${paragraphs.filter(p=>p.speaker).length} dialogue`);
 
+  // Fix 2: Register voices for any dialogue speakers not yet covered by new_characters
+  for(const para of paragraphs){
+    if(para.speaker){
+      const spkLower = para.speaker.toLowerCase();
+      const hasExact = S.voiceMap[spkLower] || S.voiceDesignPromises[spkLower];
+      const hasFuzzy = !hasExact && (
+        Object.keys(S.voiceMap).some(k => spkLower.includes(k) || k.includes(spkLower)) ||
+        Object.keys(S.voiceDesignPromises).some(k => spkLower.includes(k) || k.includes(spkLower))
+      );
+      if(!hasExact && !hasFuzzy){
+        console.log(`[voice] Registering on-demand from dialogue tag: "${para.speaker}"`);
+        S.voiceDesignPromises[spkLower] = designVoice(para.speaker, 'Character named ' + para.speaker + ' in an adventure story');
+      }
+    }
+  }
+  // Fix 1: Wait for ALL pending voice designs to finish before TTS pre-fetch
+  const pendingDesigns = Object.values(S.voiceDesignPromises).filter(p => p);
+  if(pendingDesigns.length > 0){
+    await Promise.allSettled(pendingDesigns);
+  }
+
   // Resolve voice IDs — exact key first, then fuzzy partial-name match.
   // Needed because Claude writes "[Dragon Seraphina]:" in dialogue but
   // registers the voice under just "seraphina" in new_characters.
   async function resolveVoiceId(para){
     if(!para.speaker) return undefined;
     const spkLower = para.speaker.toLowerCase();
+    console.log(`[voice-resolve] Looking up "${para.speaker}" | voiceMap keys:`, Object.keys(S.voiceMap), '| designPromise keys:', Object.keys(S.voiceDesignPromises));
     if(spkLower === S.heroName.toLowerCase() && S.heroVoiceId) return S.heroVoiceId;
 
     // 1) Exact lookup
