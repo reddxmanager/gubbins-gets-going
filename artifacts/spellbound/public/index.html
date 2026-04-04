@@ -236,7 +236,7 @@
         left: 50%;
         top: 50%;
         animation: gubbinsFloat 26s ease-in-out infinite;
-        transition: width 0.25s ease;
+        transition: width 0.25s ease, opacity 0.5s ease;
       }
       .gubbins-body {
         width: 100%;
@@ -271,15 +271,15 @@
         width: 280px;
         z-index: 3;
       }
-      /* Parked behind upper-left of the book during narration */
+      /* Parked in left margin beside the book during narration */
       #gubbins.parked {
         animation: none;
         transform: none;
-        left: calc(50% - 490px);
-        top: 5vh;
-        width: 88px;
-        z-index: 1;
-        transition: left 0.45s ease, top 0.45s ease, width 0.45s ease;
+        left: 12px;
+        top: 8vh;
+        width: 62px;
+        opacity: 0.35;
+        transition: left 0.5s ease, top 0.5s ease, width 0.5s ease, opacity 0.5s ease;
       }
       @keyframes gubbinsFloat {
         0% {
@@ -2234,7 +2234,7 @@
         const padded = String(idx).padStart(2, "0");
         gubbinsShowTalking();
         try {
-          const a = new Audio("/gubbins/quip" + padded + ".mp3");
+          const a = new Audio("/voice/quip" + padded + ".mp3");
           await new Promise((resolve) => {
             a.play().catch(() => { gubbinsRestoreOrbit(); resolve(); });
             a.onended = () => { gubbinsRestoreOrbit(); resolve(); };
@@ -2383,18 +2383,42 @@
 
         for (const line of lines) {
           if (line.includes("[THE END]")) continue;
-          const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
-          const p = document.createElement("p");
-          if (dm) {
-            const [, speaker, text] = dm;
-            p.className = "dialogue para-pending";
-            p.innerHTML = `<span class="spk">${speaker}:</span> ${text}`;
-            storyText.appendChild(p);
-            paragraphs.push({ el: p, speaker, text });
-            console.log(
-              `[parse] dialogue: speaker="${speaker}" text="${text.slice(0, 40)}"`,
-            );
+          // Match [Speaker]: optionally followed by quoted or unquoted dialogue
+          const speakerMatch = line.match(/^\[([^\]]+)\]:\s*/);
+          if (speakerMatch) {
+            const speaker = speakerMatch[1];
+            const rest = line.slice(speakerMatch[0].length);
+            // Try to extract a quoted section — anything in the first "..." block
+            const quotedMatch = rest.match(/^"([^"]+)"(.*)/s);
+            if (quotedMatch) {
+              const dialogueText = quotedMatch[1];
+              const narrativeTail = (quotedMatch[2] || "").trim();
+              // Dialogue paragraph (the quoted speech only)
+              const p = document.createElement("p");
+              p.className = "dialogue para-pending";
+              p.innerHTML = `<span class="spk">${speaker}:</span> \u201c${dialogueText}\u201d`;
+              storyText.appendChild(p);
+              paragraphs.push({ el: p, speaker, text: dialogueText });
+              console.log(`[parse] dialogue: speaker="${speaker}" text="${dialogueText.slice(0, 40)}"`);
+              // Trailing narrative on the same line → separate paragraph
+              if (narrativeTail) {
+                const p2 = document.createElement("p");
+                p2.className = "para-pending";
+                p2.textContent = narrativeTail;
+                storyText.appendChild(p2);
+                paragraphs.push({ el: p2, speaker: null, text: narrativeTail });
+              }
+            } else {
+              // No quotes — treat whole remainder as unquoted dialogue
+              const p = document.createElement("p");
+              p.className = "dialogue para-pending";
+              p.innerHTML = `<span class="spk">${speaker}:</span> ${rest}`;
+              storyText.appendChild(p);
+              paragraphs.push({ el: p, speaker, text: rest });
+              console.log(`[parse] dialogue: speaker="${speaker}" text="${rest.slice(0, 40)}"`);
+            }
           } else {
+            const p = document.createElement("p");
             p.className = "para-pending";
             p.textContent = line;
             storyText.appendChild(p);
@@ -3264,6 +3288,8 @@
           date: new Date().toLocaleDateString(),
           history: S.history,
           voiceMap: S.voiceMap,
+          settingsMap: S.settingsMap,
+          heroVoiceId: S.heroVoiceId || null,
           isComplete: !!isComplete,
         };
         const existingIdx = adventures.findIndex((a) => a.sessionId === sid);
@@ -3337,6 +3363,8 @@
         S.beatNumber = adv.beatNumber || adv.beats + 1;
         S.history = adv.history || [];
         S.voiceMap = adv.voiceMap || {};
+        S.settingsMap = adv.settingsMap || {};
+        S.heroVoiceId = adv.heroVoiceId || null;
         S.voiceDesignPromises = {};
         S.sessionId = Date.now().toString();
 
