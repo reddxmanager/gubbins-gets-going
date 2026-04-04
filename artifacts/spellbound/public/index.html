@@ -691,7 +691,8 @@ async function displayBeat(beat){
 
   // Build paragraph elements
   const narrative = beat.narrative || '';
-  const lines = narrative.split('\n').filter(l => l.trim());
+  // Trim each line to handle any leading whitespace Claude might add
+  const lines = narrative.split('\n').map(l => l.trim()).filter(Boolean);
   const storyText = $('#storyText');
   const paragraphs = [];
 
@@ -705,13 +706,15 @@ async function displayBeat(beat){
       p.innerHTML = `<span class="spk">${speaker}:</span> ${text}`;
       storyText.appendChild(p);
       paragraphs.push({ el:p, speaker, text });
+      console.log(`[parse] dialogue: speaker="${speaker}" text="${text.slice(0,40)}"`);
     } else {
       p.className = 'para-pending';
-      p.textContent = line.trim();
+      p.textContent = line;
       storyText.appendChild(p);
-      paragraphs.push({ el:p, speaker:null, text:line.trim() });
+      paragraphs.push({ el:p, speaker:null, text:line });
     }
   }
+  console.log(`[parse] beat ${beat.beat_number}: ${paragraphs.length} paras, ${paragraphs.filter(p=>p.speaker).length} dialogue`);
 
   // Resolve voice IDs — exact key first, then fuzzy partial-name match.
   // Needed because Claude writes "[Dragon Seraphina]:" in dialogue but
@@ -744,6 +747,15 @@ async function displayBeat(beat){
       }
     }
 
+    // 3) Character spoke but was never introduced in new_characters — start on-the-fly design
+    if(!vid){
+      console.log(`[voice] "${para.speaker}" not registered — starting on-the-fly design`);
+      S.voiceDesignPromises[spkLower] = designVoice(para.speaker, `Character named ${para.speaker} in a children's adventure story`);
+      await S.voiceDesignPromises[spkLower];
+      vid = S.voiceMap[spkLower];
+    }
+
+    console.log(`[voice] resolveVoiceId("${para.speaker}") → ${vid || 'NARRATOR'}`);
     return vid;
   }
 
