@@ -230,7 +230,7 @@
       /* ── Gubbins character ── */
       #gubbins {
         position: fixed;
-        width: 130px;
+        width: 180px;
         z-index: 10;
         pointer-events: none;
         left: 50%;
@@ -242,6 +242,11 @@
         width: 100%;
         filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
         position: relative;
+        animation: gubbinsSpin 12s linear infinite;
+      }
+      @keyframes gubbinsSpin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
       }
       #gubbinsBlob {
         width: 100%;
@@ -266,9 +271,9 @@
       #gubbins.fc {
         animation: none;
         transform: none;
-        left: calc(50% - 140px);
+        left: calc(50% - 160px);
         top: 24px;
-        width: 280px;
+        width: 320px;
         z-index: 3;
       }
       /* Parked in left margin beside the book during narration */
@@ -892,6 +897,8 @@
       .story-text p:first-child {
         text-indent: 0;
       }
+      /* Drop cap: zero-out the paragraph's text-indent so the cap sits flush */
+      .story-text p.has-drop-cap { text-indent: 0; }
       /* Drop cap handled by JS .drop-cap class (::first-letter breaks with char spans) */
       .dialogue {
         font-style: italic;
@@ -2826,7 +2833,10 @@
             const delay = (i / Math.max(chars.length - 1, 1)) * unfurlDur;
             s.style.cssText = `--dl:${delay.toFixed(3)}s;--cd:${charAnimDur}s`;
             s.textContent = ch;
-            if (i === 0 && isDropCap) s.classList.add("drop-cap");
+            if (i === 0 && isDropCap) {
+              s.classList.add("drop-cap");
+              paraEl.classList.add("has-drop-cap");
+            }
             frag.appendChild(s);
             ignitionSpans.push({ span: s, delay });
           });

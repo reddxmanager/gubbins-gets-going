@@ -155,17 +155,18 @@ async function loadVoicePool() {
   }
 }
 
-function assignVoice(description) {
+function assignVoice(description, characterName) {
   const pool = charVoicePool.length > 0 ? charVoicePool : FALLBACK_POOL;
-  const desc = (description || "").toLowerCase();
+  // Combine description + name so keyword matching can pick up hints from the name itself
+  const desc = ((description || "") + " " + (characterName || "")).toLowerCase();
   const used = new Set(voiceCache.values());
 
   const isFemale =
-    /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden)\b/.test(
+    /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden|elara|sera|lyra|nova|aria|luna|rose|violet|ivy|lily|anna|ella|emma|clara|alice|grace)\b/.test(
       desc,
     );
   const isMale =
-    /\b(male|boy|man|he|his|king|prince|wizard|knight|duke|lord|guard|soldier)\b/.test(
+    /\b(male|boy|man|he|his|king|prince|wizard|knight|duke|lord|guard|soldier|detective|inspector|captain|sergeant|sheriff|outlaw|bandit|rogue|thief|merchant|blacksmith|jack|jake|james|john|sam|max|oliver|henry|george|fred|bill|tom|tommy|ned|ted|bob|rob|dave|will|ben|alex|charlie|liam|noah|lucas|leo|eli|finn|jim|joe)\b/.test(
       desc,
     );
   const isVillain =
@@ -500,7 +501,7 @@ app.post("/spellbound-api/voice-design", async (req, res) => {
     }
 
     // Fallback: assign from live pool
-    const voiceId = assignVoice(description);
+    const voiceId = assignVoice(description, characterName);
     voiceCache.set(cacheKey, voiceId);
     for (const word of cacheKey.split(/\s+/)) {
       if (word.length > 2 && !voiceCache.has(word))
