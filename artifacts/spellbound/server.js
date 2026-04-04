@@ -636,7 +636,7 @@ app.post('/spellbound-api/sfx', async (req, res) => {
     if(!text) return res.status(400).json({ error:'Missing text' });
     const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
       method:'POST',
-      headers: { 'xi-api-key':EL, 'Content-Type':'application/json' },
+      headers: { 'xi-api-key':EL, 'Content-Type':'application/json', 'Accept':'audio/mpeg' },
       body: JSON.stringify({
         text: text.slice(0, 200),
         duration_seconds: 4.0,
