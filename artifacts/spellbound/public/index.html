@@ -1156,18 +1156,52 @@
 
       .input-tog {
         font-family: "Quicksand", sans-serif;
-        font-size: 0.68rem;
-        color: var(--text-muted);
-        opacity: 0.45;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--gold);
+        opacity: 0.75;
         cursor: pointer;
-        border: none;
-        background: none;
-        text-decoration: underline;
-        transition: opacity 0.2s;
+        border: 1px solid rgba(201, 168, 76, 0.35);
+        border-radius: 0.4rem;
+        background: rgba(201, 168, 76, 0.08);
+        padding: 0.3rem 0.65rem;
+        transition: opacity 0.2s, background 0.2s;
         flex-shrink: 0;
+        white-space: nowrap;
       }
       .input-tog:hover {
-        opacity: 0.8;
+        opacity: 1;
+        background: rgba(201, 168, 76, 0.18);
+      }
+      body.light-mode .input-tog {
+        color: #7a5a20;
+        border-color: rgba(122, 90, 32, 0.4);
+        background: rgba(122, 90, 32, 0.07);
+      }
+      .no-mic-btn {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        border: 2.5px solid var(--gold);
+        background: rgba(201, 168, 76, 0.08);
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: all 0.3s;
+      }
+      .no-mic-btn.vis {
+        display: flex;
+      }
+      .no-mic-btn:hover {
+        background: rgba(201, 168, 76, 0.18);
+        transform: scale(1.05);
+      }
+      .no-mic-btn svg {
+        width: 22px;
+        height: 22px;
+        color: var(--gold);
       }
 
       /* Processing overlay */
@@ -1660,6 +1694,12 @@
                 <line x1="8" y1="23" x2="16" y2="23" />
               </svg>
               <span class="rec-label">REC</span>
+            </button>
+            <button class="no-mic-btn" id="noMicBtn" title="Type your response">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="M8 10h8M8 14h4"/>
+              </svg>
             </button>
             <div class="txt-row" id="txtRow">
               <input
@@ -2539,12 +2579,23 @@
 
         renderSuggestions(promptTxt);
 
-        if (S.useText) {
+        if (S.noMicAvailable) {
+          // No mic at all — show keyboard icon button + text field
+          noMicBtn.classList.remove("vis");
+          $("#txtRow").classList.add("vis");
+          $("#inputTog").style.display = "none";
+        } else if (S.useText) {
           $("#txtRow").classList.add("vis");
           $("#micBtn").classList.remove("vis");
+          noMicBtn.classList.remove("vis");
+          $("#inputTog").textContent = "use mic";
+          $("#inputTog").style.display = "";
         } else {
           $("#micBtn").classList.add("vis");
           $("#txtRow").classList.remove("vis");
+          noMicBtn.classList.remove("vis");
+          $("#inputTog").textContent = "type instead";
+          $("#inputTog").style.display = "";
         }
 
         S.history.push({ beat, response: null });
@@ -2909,12 +2960,37 @@
       // MIC
       // ─────────────────────────────────────────────
       const micBtn = $("#micBtn");
+      const noMicBtn = $("#noMicBtn");
+
+      // Detect mic availability on load and set default input mode
+      (async () => {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const hasMic = devices.some(d => d.kind === "audioinput");
+          if (!hasMic) {
+            S.useText = true;
+            S.noMicAvailable = true;
+          }
+        } catch {
+          S.useText = true;
+          S.noMicAvailable = true;
+        }
+      })();
+
       micBtn.onclick = async () => {
         if (S.isRecording) {
           await stopStoryRec();
           return;
         }
         await startStoryRec();
+      };
+
+      noMicBtn.onclick = () => {
+        S.useText = true;
+        noMicBtn.classList.remove("vis");
+        $("#txtRow").classList.add("vis");
+        $("#inputTog").style.display = "none";
+        $("#txtIn").focus();
       };
 
       async function startStoryRec() {
@@ -2936,9 +3012,11 @@
           micBtn.classList.add("rec");
         } catch {
           S.useText = true;
-          $("#txtRow").classList.add("vis");
+          S.noMicAvailable = true;
           micBtn.classList.remove("vis", "rec");
-          $("#inputTog").textContent = "use mic";
+          noMicBtn.classList.remove("vis");
+          $("#txtRow").classList.add("vis");
+          $("#inputTog").style.display = "none";
         }
       }
 
@@ -3004,11 +3082,15 @@
         if (S.useText) {
           $("#txtRow").classList.add("vis");
           micBtn.classList.remove("vis", "rec");
+          noMicBtn.classList.remove("vis");
           $("#inputTog").textContent = "use mic";
+          $("#inputTog").style.display = "";
         } else {
           $("#txtRow").classList.remove("vis");
           micBtn.classList.add("vis");
+          noMicBtn.classList.remove("vis");
           $("#inputTog").textContent = "type instead";
+          $("#inputTog").style.display = "";
         }
       };
 
