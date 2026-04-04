@@ -2302,6 +2302,10 @@
       // DISPLAY BEAT  (page turn + burn unfurl)
       // ─────────────────────────────────────────────
       async function displayBeat(beat) {
+        // Lock out any leftover inputs from the previous chapter immediately
+        hideInputs();
+        noMicBtn.classList.remove("vis");
+
         document.body.className = "";
         if (beat.mood) document.body.classList.add(`mood-${beat.mood}`);
         playMusicForMood(beat.mood);
@@ -2585,6 +2589,8 @@
           if (S.muted || !audioData) {
             para.el.classList.remove("para-pending");
             para.el.classList.add("para-done");
+            para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            await sleep(120);
             continue;
           }
 
@@ -2599,6 +2605,9 @@
             unfurlDur,
             bookBody,
           );
+
+          // Smoothly scroll so the active paragraph is always in view
+          para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
           await new Promise((resolve) => {
             const cleanup = () => {
@@ -2617,7 +2626,6 @@
             });
             audio.onended = cleanup;
             audio.onerror = cleanup;
-            bookBody.scrollTop = bookBody.scrollHeight;
           });
 
           await revealPromise.catch(() => {});
@@ -2657,22 +2665,23 @@
         renderSuggestions(promptTxt);
 
         if (S.noMicAvailable) {
-          // No mic at all — show keyboard icon button + text field
+          // No mic at all — show text field directly, no toggle needed
           noMicBtn.classList.remove("vis");
           $("#txtRow").classList.add("vis");
           $("#inputTog").style.display = "none";
         } else if (S.useText) {
+          // Switched to text mode by user choice — text field + "use mic" link
           $("#txtRow").classList.add("vis");
           $("#micBtn").classList.remove("vis");
           noMicBtn.classList.remove("vis");
           $("#inputTog").textContent = "use mic";
           $("#inputTog").style.display = "";
         } else {
+          // Default mic mode — mic button + keyboard icon to switch
           $("#micBtn").classList.add("vis");
           $("#txtRow").classList.remove("vis");
-          noMicBtn.classList.remove("vis");
-          $("#inputTog").textContent = "type instead";
-          $("#inputTog").style.display = "";
+          noMicBtn.classList.add("vis");
+          $("#inputTog").style.display = "none";
         }
 
         S.history.push({ beat, response: null });
@@ -3067,7 +3076,9 @@
         S.useText = true;
         noMicBtn.classList.remove("vis");
         $("#txtRow").classList.add("vis");
-        $("#inputTog").style.display = "none";
+        $("#micBtn").classList.remove("vis");
+        $("#inputTog").textContent = "use mic";
+        $("#inputTog").style.display = "";
         $("#txtIn").focus();
       };
 
@@ -3409,9 +3420,8 @@
         } else {
           $("#micBtn").classList.add("vis");
           $("#txtRow").classList.remove("vis");
-          noMicBtn.classList.remove("vis");
-          $("#inputTog").textContent = "type instead";
-          $("#inputTog").style.display = "";
+          noMicBtn.classList.add("vis");
+          $("#inputTog").style.display = "none";
         }
       }
 
