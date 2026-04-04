@@ -1,0 +1,97 @@
+Spellbound — Feature Patches (apply in order)
+Priority 1: Sound Effects (ElevenLabs SFX API)
+Priority 2: Gubbins Between-Chapter Host
+Priority 3: Scene Images (Unsplash free tier)
+All patches are FIND → REPLACE. Use Ctrl+H in Replit's editor.
+Apply one at a time. Test after each.
+
+
+PRIORITY 1: SOUND EFFECTS
+The sfx_prompt field already exists in every story beat but is never used.
+ElevenLabs Sound Generation API uses your existing API key. Zero new signups.
+
+PATCH 1A: Add SFX endpoint (server.js)
+FIND this block (the STT endpoint header, around line 371):
+javascript// ── STT ──────────────────────────────────────────────────────────────
+INSERT THIS BLOCK ABOVE IT (paste before the STT line):
+javascript// ── Sound Effects ────────────────────────────────────────────────────
+app.post('/spellbound-api/sfx', async (req, res) => {
+  try {
+    const { text } = req.body;
+    if(!text) return res.status(400).json({ error:'Missing text' });
+    const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
+      method:'POST',
+      headers: { 'xi-api-key':EL, 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        text: text.slice(0, 200),
+        duration_seconds: 4.0,
+        prompt_influence: 0.4,
+      }),
+    });
+    if(!r.ok){
+      console.warn('[sfx] Generation failed:', r.status);
+      return res.status(500).json({ error:'SFX failed' });
+    }
+    const buf = await r.arrayBuffer();
+    res.json({ audio: Buffer.from(buf).toString('base64') });
+  } catch(err){
+    console.error('[sfx]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+PATCH 1B: Play SFX during story beats (index.html)
+FIND this block in displayBeat() (around line 764-775):
+javascript  // PAGE ROLL ANIMATION
+  const bookBody = $('#bookBody');
+  bookBody.classList.add('page-exiting');
+  await sleep(380);
+  bookBody.classList.remove('page-exiting');
+  $('#storyText').innerHTML = '';
+  // Remove any leftover fire/warm overlays from the previous beat
+  bookBody.querySelectorAll('.fire-bar,.line-warm,.ember').forEach(el => el.remove());
+  bookBody.scrollTop = 0;
+  bookBody.classList.add('page-entering');
+  await sleep(50);
+  bookBody.classList.remove('page-entering');
+REPLACE with:
+javascript  // Stop any previous SFX
+  if(S.sfxAudio){ S.sfxAudio.pause(); S.sfxAudio = null; }
+
+  // Kick off SFX fetch in background (don't await — plays when ready)
+  if(beat.sfx_prompt && !S.muted){
+    fetch('/spellbound-api/sfx', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ text: beat.sfx_prompt }),
+    }).then(r => r.ok ? r.json() : null).then(d => {
+      if(d && d.audio){
+        const sfx = new Audio('data:audio/mpeg;base64,' + d.audio);
+        sfx.volume = 0.3;
+        sfx.loop = false;
+        sfx.play().catch(()=>{});
+        S.sfxAudio = sfx;
+      }
+    }).catch(()=>{});
+  }
+
+  // PAGE ROLL ANIMATION
+  const bookBody = $('#bookBody');
+  bookBody.classList.add('page-exiting');
+  await sleep(380);
+  bookBody.classList.remove('page-exiting');
+  $('#storyText').innerHTML = '';
+  // Remove any leftover fire/warm overlays from the previous beat
+  bookBody.querySelectorAll('.fire-bar,.line-warm,.ember').forEach(el => el.remove());
+  bookBody.scrollTop = 0;
+  bookBody.classList.add('page-entering');
+  await sleep(50);
+  bookBody.classList.remove('page-entering');
+
+PATCH 1C: Add sfxAudio to state (index.html)
+FIND (around line 529):
+javascript  musicEnabled:true,
+};
+REPLACE with:
+javascript  musicEnabled:true,
+  sfxAudio:null,
+};
