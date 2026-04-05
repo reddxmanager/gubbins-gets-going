@@ -685,33 +685,47 @@ app.get('/spellbound-api/scene-image', async (req, res) => {
     }
 
     const moodKeywords = {
-      wonder:      'magical enchanted glowing',
-      tension:     'dark stormy dramatic',
-      action:      'epic fire explosion',
-      calm:        'peaceful serene nature',
-      mysterious:  'foggy mysterious shadows',
-      triumphant:  'golden sunrise victory',
-      silly:       'colorful whimsical bright',
-      spooky:      'haunted dark gothic',
+      wonder:      'magical fantasy glowing',
+      tension:     'dark dramatic storm',
+      action:      'adventure epic fire',
+      calm:        'peaceful nature serene',
+      mysterious:  'mysterious fog shadows',
+      triumphant:  'golden sunrise landscape',
+      silly:       'colorful whimsical',
+      spooky:      'dark gothic haunted',
     };
-    const q = ((moodKeywords[mood] || 'fantasy') + ' ' + theme).trim();
+    const moodQ = moodKeywords[mood] || 'fantasy';
 
-    const r = await fetch(
-      `https://api.unsplash.com/photos/random?query=${encodeURIComponent(q)}&orientation=landscape&content_filter=high&client_id=${UNSPLASH_KEY}`
-    );
-    if (!r.ok) {
-      console.warn('[scene-img] Unsplash:', r.status);
-      const fallback = { url: null, credit: null };
-      sceneCache.set(cacheKey, fallback);
-      return res.json(fallback);
+    // Try progressively simpler queries until one returns a photo
+    const queries = [
+      moodQ + ' ' + theme,   // most specific: mood keywords + theme
+      theme,                  // just the theme
+      moodQ,                  // just the mood
+      'fantasy landscape',    // safe fallback
+    ];
+
+    async function tryUnsplash(q) {
+      const url = `https://api.unsplash.com/photos/random?query=${encodeURIComponent(q.trim())}&orientation=landscape&client_id=${UNSPLASH_KEY}`;
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const imgUrl = d.urls?.small || d.urls?.regular || null;
+      if (!imgUrl) return null;
+      return { url: imgUrl, credit: d.user?.name || null };
     }
-    const d = await r.json();
-    const result = {
-      url:    d.urls?.small || d.urls?.regular || null,
-      credit: d.user?.name || null,
-    };
+
+    let result = null;
+    for (const q of queries) {
+      result = await tryUnsplash(q);
+      if (result) {
+        console.log(`[scene-img] OK with query "${q}"`);
+        break;
+      }
+      console.log(`[scene-img] No result for "${q}", trying next…`);
+    }
+
+    if (!result) result = { url: null, credit: null };
     sceneCache.set(cacheKey, result);
-    console.log(`[scene-img] Cached "${cacheKey}" → ${result.url ? 'OK' : 'null'}`);
     res.json(result);
   } catch (err) {
     console.warn('[scene-img]', err.message);
