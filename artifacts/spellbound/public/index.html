@@ -1811,34 +1811,40 @@
         return new Promise((r) => setTimeout(r, ms));
       }
 
+      // ── Dark / Light mode toggle ──────────────────
+      // Defined before show() so show() can call applyStoredTheme()
+      const _themeBtn   = document.getElementById("themeToggle");
+      const _themeIcon  = document.getElementById("themeIcon");
+      const _themeEmoji = document.getElementById("themeEmoji");
+      function applyStoredTheme() {
+        const light = localStorage.getItem("sb-theme") === "light";
+        document.body.classList.toggle("light-mode", light);
+        if (_themeIcon.style.display !== "none") {
+          _themeIcon.src = light ? "sun.png" : "moon.png";
+        } else {
+          _themeEmoji.textContent = light ? "☀️" : "🌙";
+        }
+      }
+      applyStoredTheme();
+      _themeBtn.addEventListener("click", () => {
+        const light = !document.body.classList.contains("light-mode");
+        document.body.classList.toggle("light-mode", light);
+        localStorage.setItem("sb-theme", light ? "light" : "dark");
+        if (_themeIcon.style.display !== "none") {
+          _themeIcon.src = light ? "sun.png" : "moon.png";
+        } else {
+          _themeEmoji.textContent = light ? "☀️" : "🌙";
+        }
+      });
+
       function show(id) {
         document
           .querySelectorAll(".screen")
           .forEach((s) => s.classList.remove("active"));
         document.getElementById(id).classList.add("active");
+        // Re-enforce stored theme on every screen change
+        applyStoredTheme();
       }
-
-      // ── Dark / Light mode toggle ──────────────────
-      (function () {
-        const btn = document.getElementById("themeToggle");
-        const icon = document.getElementById("themeIcon");
-        const emoji = document.getElementById("themeEmoji");
-        function setMode(light) {
-          document.body.classList.toggle("light-mode", light);
-          if (icon.style.display !== "none") {
-            icon.src = light ? "sun.png" : "moon.png";
-          } else {
-            emoji.textContent = light ? "☀️" : "🌙";
-          }
-        }
-        const isLight = localStorage.getItem("sb-theme") === "light";
-        setMode(isLight);
-        btn.addEventListener("click", () => {
-          const light = !document.body.classList.contains("light-mode");
-          setMode(light);
-          localStorage.setItem("sb-theme", light ? "light" : "dark");
-        });
-      })();
 
       // ── Background ember particles ──────────────────
       (function () {
@@ -1869,6 +1875,7 @@
         voiceDesignPromises: {},
         muted: false,
         useText: false,
+        isNarrating: false,
         isRecording: false,
         mediaRecorder: null,
         audioChunks: [],
@@ -2616,6 +2623,7 @@
 
         // Park Gubbins behind the book while narration plays
         gubbinsShowParked();
+        S.isNarrating = true;
 
         // Play paragraphs in sequence with line-by-line fire reveal
         for (let i = 0; i < paragraphs.length; i++) {
@@ -2681,6 +2689,7 @@
         }
 
         // Narration done — unpark Gubbins
+        S.isNarrating = false;
         gubbinsRestoreOrbit();
 
         // Ending check
@@ -3126,6 +3135,7 @@
       };
 
       noMicBtn.onclick = () => {
+        if (S.isNarrating) return;
         S.useText = true;
         noMicBtn.classList.remove("vis");
         $("#txtRow").classList.add("vis");
@@ -3139,6 +3149,7 @@
         if (S.isRecording) return;
         // Stop narrator / SFX immediately so the mic doesn't pick them up
         S.abortNarration = true;
+        S.isNarrating = false;
         if (S.currentAudio) {
           S.currentAudio.pause();
           S.currentAudio.dispatchEvent(new Event("ended")); // resolve any awaiting promise
@@ -3221,6 +3232,7 @@
         if (e.key === "Enter") handleTextSend();
       };
       async function handleTextSend() {
+        if (S.isNarrating) return;
         const t = $("#txtIn").value.trim();
         if (!t) return;
         $("#txtIn").value = "";
@@ -3229,6 +3241,7 @@
       }
 
       $("#inputTog").onclick = () => {
+        if (S.isNarrating) return;
         S.useText = !S.useText;
         if (S.useText) {
           $("#txtRow").classList.add("vis");
@@ -3247,9 +3260,11 @@
 
       function hideInputs() {
         micBtn.classList.remove("vis", "rec");
+        noMicBtn.classList.remove("vis");
         $("#txtRow").classList.remove("vis");
         $("#promptArea").classList.remove("vis");
         $("#suggChips").classList.remove("vis");
+        $("#inputTog").style.display = "none";
       }
 
       function showProc(txt) {
