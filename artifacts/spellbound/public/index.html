@@ -2318,6 +2318,7 @@
       // ─────────────────────────────────────────────
       async function displayBeat(beat) {
         // Lock out any leftover inputs from the previous chapter immediately
+        S.abortNarration = false;
         hideInputs();
         noMicBtn.classList.remove("vis");
 
@@ -2608,6 +2609,7 @@
 
         // Play paragraphs in sequence with line-by-line fire reveal
         for (let i = 0; i < paragraphs.length; i++) {
+          if (S.abortNarration) break;
           const para = paragraphs[i];
           const audioData = await ttsPromises[i];
 
@@ -3124,6 +3126,15 @@
 
       async function startStoryRec() {
         if (S.isRecording) return;
+        // Stop narrator / SFX immediately so the mic doesn't pick them up
+        S.abortNarration = true;
+        if (S.currentAudio) {
+          S.currentAudio.pause();
+          S.currentAudio.dispatchEvent(new Event("ended")); // resolve any awaiting promise
+          S.currentAudio = null;
+        }
+        if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
+        gubbinsRestoreOrbit();
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
