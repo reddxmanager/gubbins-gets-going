@@ -357,7 +357,7 @@ RULES:
 8. Track continuity perfectly.
 9. Incorporate hero's responses naturally. Roll with wild/silly input.
 10. After beat 12, steer toward climax. Beat 15 MUST be the final, satisfying conclusion — no exceptions.
-11. On final beat: "[THE END]" on its own line, then 2-sentence summary + gentle moral.
+11. On final beat: "[THE END]" on its own line, then 2-sentence summary + gentle moral. Set prompt_to_hero to null — do NOT ask any follow-up question. The story is over.
 12. Spell every word correctly. Proofread before responding. Never write common misspellings like "sudenly", "definately", "occured", "recieve", etc.
 
 STRICT JSON RESPONSE (no markdown fences):

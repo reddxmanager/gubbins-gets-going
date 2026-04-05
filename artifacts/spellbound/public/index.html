@@ -3090,7 +3090,8 @@
           const lastBeat =
             S.history.length > 0 ? S.history[S.history.length - 1].beat : null;
           if (lastBeat) saveAdventure(lastBeat, true);
-          document.body.className = "";
+          const _pm1 = [...document.body.classList].find(c => c.startsWith('mood-'));
+          if (_pm1) document.body.classList.remove(_pm1);
           show("title-screen");
         }
       };
@@ -3323,7 +3324,8 @@
           S.musicAudio = null;
         }
         S.currentMood = null;
-        document.body.className = "";
+        const prevMood2 = [...document.body.classList].find(c => c.startsWith('mood-'));
+        if (prevMood2) document.body.classList.remove(prevMood2);
         show("ending");
       }
 
@@ -3334,7 +3336,8 @@
         startIdleTimer();
       };
       $("#homeBtn").onclick = () => {
-        document.body.className = "";
+        const _pm2 = [...document.body.classList].find(c => c.startsWith('mood-'));
+        if (_pm2) document.body.classList.remove(_pm2);
         show("title-screen");
         updateLibCount();
       };
