@@ -171,31 +171,19 @@
         }
       }
 
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        background:
-          radial-gradient(
-            ellipse at 30% 20%,
-            var(--mood-glow),
-            transparent 60%
-          ),
-          radial-gradient(ellipse at 70% 80%, var(--mood-glow), transparent 60%);
-        pointer-events: none;
-        z-index: 0;
-        transition: background 2s ease;
-        animation: glowBreath 9s ease-in-out infinite;
-      }
-      /* ── App-wide background overlay — sits at z-index:0 so Gubbins (z:1) ── */
-      /* ── is visible above it but the card (inside .screen z:2) hides him  ── */
+      /* ── Full-screen base layer: dark overlay + mood glow combined ── */
       body::before {
         content: '';
         position: fixed;
         inset: 0;
         z-index: 0;
         pointer-events: none;
-        background: var(--screen-overlay);
+        background:
+          radial-gradient(ellipse at 30% 20%, var(--mood-glow), transparent 60%),
+          radial-gradient(ellipse at 70% 80%, var(--mood-glow), transparent 60%),
+          var(--screen-overlay);
+        transition: background 2s ease;
+        animation: glowBreath 9s ease-in-out infinite;
       }
 
       body::after {
@@ -347,7 +335,7 @@
         animation: gubbinsPage 3.6s ease-in-out infinite;
         width: 140px;
         opacity: 1;
-        z-index: 5;
+        z-index: 9999;
       }
       @keyframes gubbinsFloat {
         0% {
@@ -694,7 +682,6 @@
       }
 
       #loading {
-        background: radial-gradient(ellipse at center, #2c1810, #1a0f0a);
       }
       .loading-text {
         font-family: "Cinzel", serif;

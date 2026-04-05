@@ -24,6 +24,15 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "25mb" }));
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// Prevent browsers caching stale HTML/CSS/JS during development
+app.use((req, res, next) => {
+  if (/\.(html|css|js)$/.test(req.path) || req.path === "/") {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+  }
+  next();
+});
 app.use(express.static(join(__dirname, "public")));
 
 const EL = process.env.ELEVENLABS_API_KEY;
