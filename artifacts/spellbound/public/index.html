@@ -54,6 +54,8 @@
       }
       body.light-mode {
         color-scheme: light;
+        --mood-bg: #f5ece0;
+        --mood-glow: rgba(180, 140, 80, 0.06);
         --card-bg: #faf3e0;
         --card-bg-alt: #f0e4c8;
         --text: #2c1810;
@@ -71,6 +73,14 @@
         --proc-bg: rgba(250, 243, 224, 0.92);
         --placeholder: #b8a88a;
       }
+      body.light-mode.mood-wonder     { --mood-bg: #ede8f5; --mood-glow: rgba(140, 100, 200, 0.07); }
+      body.light-mode.mood-tension    { --mood-bg: #f5e8e8; --mood-glow: rgba(180, 60, 60, 0.06); }
+      body.light-mode.mood-action     { --mood-bg: #f5ede0; --mood-glow: rgba(200, 130, 40, 0.07); }
+      body.light-mode.mood-calm       { --mood-bg: #e8f4ee; --mood-glow: rgba(60, 160, 110, 0.07); }
+      body.light-mode.mood-mysterious { --mood-bg: #eae8f5; --mood-glow: rgba(80, 80, 180, 0.07); }
+      body.light-mode.mood-triumphant { --mood-bg: #f5f0e0; --mood-glow: rgba(200, 170, 40, 0.08); }
+      body.light-mode.mood-silly      { --mood-bg: #f5ede5; --mood-glow: rgba(200, 140, 60, 0.07); }
+      body.light-mode.mood-spooky     { --mood-bg: #edeaf4; --mood-glow: rgba(100, 70, 160, 0.06); }
       html,
       body {
         width: 100%;
