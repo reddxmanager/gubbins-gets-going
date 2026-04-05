@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Spellbound"
+title = "Gubbins Gets Going"
 version = "1.0.0"
 id = "artifacts/spellbound"
 router = "path"

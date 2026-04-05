@@ -177,7 +177,7 @@ function assignVoice(description, characterName) {
   const used = new Set(voiceCache.values());
 
   const isFemale =
-    /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden|elara|sera|lyra|nova|aria|luna|rose|violet|ivy|lily|anna|ella|emma|clara|alice|grace)\b/.test(
+    /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden|mermaid|merfolk|merm|siren|nymph|fairy|fae|pixie|enchantress|sorceress|goddess|elara|sera|lyra|nova|aria|luna|rose|violet|ivy|lily|anna|ella|emma|clara|alice|grace|nerida|marina|coral|pearl|aurora|flora|sylvia|nadia|isla|eva|eve|sophie|sarah|maya|nina|zoe|jade|ruby|amber|luna|stella|vera|cora|mira|lena|elsa|freya|astrid|ingrid|soleil|celeste|isolde|morgana)\b/.test(
       desc,
     );
   const isMale =

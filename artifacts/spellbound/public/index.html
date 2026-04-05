@@ -320,16 +320,34 @@
         width: 320px;
         z-index: 5;
       }
-      /* Parked in left margin beside the book during narration */
+      /* Pinned upper-left during narration */
       #gubbins.parked {
         animation: none;
         transform: none;
-        left: 8px;
-        top: 5vh;
-        width: 150px;
-        opacity: 0.65;
-        z-index: 1;
+        left: 14px;
+        top: 14px;
+        width: 130px;
+        opacity: 0.92;
+        z-index: 4;
         transition: left 0.5s ease, top 0.5s ease, width 0.5s ease, opacity 0.5s ease;
+      }
+
+      /* Bouncing around the screen during page loading */
+      @keyframes gubbinsPage {
+        0%   { left: 8%;  top: 12%; transform: rotate(-5deg) scale(0.9); }
+        14%  { left: 72%; top: 8%;  transform: rotate(9deg)  scale(1.05); }
+        28%  { left: 78%; top: 62%; transform: rotate(-4deg) scale(0.95); }
+        42%  { left: 12%; top: 72%; transform: rotate(7deg)  scale(1.02); }
+        57%  { left: 58%; top: 28%; transform: rotate(-9deg) scale(0.97); }
+        71%  { left: 22%; top: 48%; transform: rotate(5deg)  scale(1.03); }
+        85%  { left: 65%; top: 78%; transform: rotate(-6deg) scale(0.93); }
+        100% { left: 8%;  top: 12%; transform: rotate(-5deg) scale(0.9); }
+      }
+      #gubbins.bouncing {
+        animation: gubbinsPage 3.6s ease-in-out infinite;
+        width: 140px;
+        opacity: 1;
+        z-index: 5;
       }
       @keyframes gubbinsFloat {
         0% {
@@ -1981,6 +1999,14 @@
           .querySelectorAll(".screen")
           .forEach((s) => s.classList.remove("active"));
         document.getElementById(id).classList.add("active");
+        // Gubbins bounces playfully during loading; clear it on any other screen
+        const gb = document.getElementById("gubbins");
+        if (id === "loading") {
+          gb.classList.remove("fc", "talking", "parked");
+          gb.classList.add("bouncing");
+        } else {
+          gb.classList.remove("bouncing");
+        }
         // Re-enforce stored theme on every screen change
         applyStoredTheme();
       }
