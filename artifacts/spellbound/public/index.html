@@ -1624,7 +1624,8 @@
 
     <!-- ═══ ONBOARDING ═══ -->
     <div id="onboarding" class="screen">
-      <div class="card">
+      <div class="card" style="position:relative;">
+        <button id="onboardingClose" title="Back to menu" style="position:absolute;top:0.7rem;right:0.7rem;background:none;border:none;cursor:pointer;color:#c0392b;font-size:1.4rem;line-height:1;padding:0.2rem 0.4rem;border-radius:4px;opacity:0.8;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'">&times;</button>
         <div class="step-indicator" id="stepIndicator">
           <div class="step-dot active" data-step="0"></div>
           <div class="step-dot" data-step="1"></div>
@@ -2271,6 +2272,12 @@
         playGubbinsAudio("voice/world.mp3");
         startIdleTimer();
       };
+      $("#onboardingClose").onclick = () => {
+        clearTimeout(idleTimer);
+        show("title-screen");
+        updateLibCount();
+      };
+
       $("#step1Back").onclick = () => goStep(0);
       $("#step1Next").onclick = () => goStep(2);
       // EL key step handlers
