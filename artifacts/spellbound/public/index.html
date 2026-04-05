@@ -187,6 +187,17 @@
         transition: background 2s ease;
         animation: glowBreath 9s ease-in-out infinite;
       }
+      /* ── App-wide background overlay — sits at z-index:0 so Gubbins (z:1) ── */
+      /* ── is visible above it but the card (inside .screen z:2) hides him  ── */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background: var(--screen-overlay);
+      }
+
       body::after {
         content: '';
         position: fixed;
