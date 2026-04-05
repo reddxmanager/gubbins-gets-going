@@ -320,18 +320,22 @@
         transition: left 0.5s ease, top 0.5s ease, width 0.5s ease, opacity 0.5s ease;
       }
 
-      /* Bouncing around the screen during page loading */
+      /* Bouncing around the screen during page loading.
+         Anchored at left:50% top:40% then moved by translate so there's
+         no left/top conflict with .fc or the base styles.               */
       @keyframes gubbinsPage {
-        0%   { left: 8%;  top: 12%; transform: rotate(-5deg) scale(0.9); }
-        14%  { left: 72%; top: 8%;  transform: rotate(9deg)  scale(1.05); }
-        28%  { left: 78%; top: 62%; transform: rotate(-4deg) scale(0.95); }
-        42%  { left: 12%; top: 72%; transform: rotate(7deg)  scale(1.02); }
-        57%  { left: 58%; top: 28%; transform: rotate(-9deg) scale(0.97); }
-        71%  { left: 22%; top: 48%; transform: rotate(5deg)  scale(1.03); }
-        85%  { left: 65%; top: 78%; transform: rotate(-6deg) scale(0.93); }
-        100% { left: 8%;  top: 12%; transform: rotate(-5deg) scale(0.9); }
+        0%   { transform: translate(-260px, -190px) rotate(-5deg)  scale(0.90); }
+        14%  { transform: translate( 200px, -260px) rotate( 9deg)  scale(1.05); }
+        28%  { transform: translate( 250px,  120px) rotate(-4deg)  scale(0.95); }
+        42%  { transform: translate(-210px,  170px) rotate( 7deg)  scale(1.02); }
+        57%  { transform: translate(  80px, -110px) rotate(-9deg)  scale(0.97); }
+        71%  { transform: translate(-170px,   50px) rotate( 5deg)  scale(1.03); }
+        85%  { transform: translate( 150px,  220px) rotate(-6deg)  scale(0.93); }
+        100% { transform: translate(-260px, -190px) rotate(-5deg)  scale(0.90); }
       }
       #gubbins.bouncing {
+        left: 50%;
+        top: 40%;
         animation: gubbinsPage 3.6s ease-in-out infinite;
         width: 140px;
         opacity: 1;
@@ -2080,8 +2084,13 @@
       const gubbinsEl = document.getElementById("gubbins");
 
       function gubbinsShowTalking() {
-        // Kill the orbit, snap to centre above the card, show mouth overlay
         gubbinsEl.classList.remove("parked");
+        // During loading bounce keep Gubbins moving; just reveal the mouth
+        if (gubbinsEl.classList.contains("bouncing")) {
+          gubbinsEl.classList.add("talking");
+          return;
+        }
+        // Otherwise snap to centre above the card
         gubbinsEl.classList.add("fc", "talking");
         // Force GIF to restart from frame 1 every time it becomes visible
         const mouth = document.getElementById("gubbinsMouth");

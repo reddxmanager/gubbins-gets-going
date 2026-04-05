@@ -185,14 +185,9 @@ function assignVoice(description, characterName) {
   const desc = ((description || "") + " " + (characterName || "")).toLowerCase();
   const used = new Set(voiceCache.values());
 
-  const isFemale =
-    /\b(female|girl|woman|she|her|queen|princess|lady|witch|maid|duchess|maiden|mermaid|merfolk|merm|siren|nymph|fairy|fae|pixie|enchantress|sorceress|goddess|elara|sera|lyra|nova|aria|luna|rose|violet|ivy|lily|anna|ella|emma|clara|alice|grace|nerida|marina|coral|pearl|aurora|flora|sylvia|nadia|isla|eva|eve|sophie|sarah|maya|nina|zoe|jade|ruby|amber|luna|stella|vera|cora|mira|lena|elsa|freya|astrid|ingrid|soleil|celeste|isolde|morgana)\b/.test(
-      desc,
-    );
-  const isMale =
-    /\b(male|boy|man|he|his|king|prince|wizard|knight|duke|lord|guard|soldier|detective|inspector|captain|sergeant|sheriff|outlaw|bandit|rogue|thief|merchant|blacksmith|jack|jake|james|john|sam|max|oliver|henry|george|fred|bill|tom|tommy|ned|ted|bob|rob|dave|will|ben|alex|charlie|liam|noah|lucas|leo|eli|finn|jim|joe)\b/.test(
-      desc,
-    );
+  // Gender intentionally excluded — voices are matched on personality/tone only
+  // so characters of any gender (or no specified gender) get the best-fit voice
+  // based on age, affect, and vocal texture alone.
   const isVillain =
     /\b(villain|evil|wicked|sinister|dark|corrupt|menacing|cruel|scheming|treacherous|warlord)\b/.test(
       desc,
@@ -224,8 +219,6 @@ function assignVoice(description, characterName) {
     for (const tag of v.tags) {
       if (desc.includes(tag)) score += 2;
     }
-    if (isFemale && v.tags.includes("female")) score += 6;
-    if (isMale && v.tags.includes("male")) score += 6;
     if (isVillain && v.tags.includes("villain")) score += 7;
     if (isOld && v.tags.includes("old")) score += 7;
     if (isBritish && v.tags.includes("british")) score += 5;
@@ -243,8 +236,8 @@ function assignVoice(description, characterName) {
         v.tags.includes("reassuring"))
     )
       score -= 4;
-    // Tie-break: prefer voices whose gender matches over neutral
-    if (!isFemale && !isMale && v.tags.includes("neutral")) score += 1;
+    // Slight tie-break: prefer neutral voices when nothing else matches
+    if (score === 0 && v.tags.includes("neutral")) score += 1;
     if (score > bestScore) {
       bestScore = score;
       best = v.id;
