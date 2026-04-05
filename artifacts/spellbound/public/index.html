@@ -984,21 +984,6 @@
         visibility: visible;
       }
       .para-unfurling { cursor: pointer; }
-      .tap-skip-hint {
-        position: absolute;
-        right: 0;
-        top: -1.4em;
-        font-size: 0.72em;
-        color: var(--gold);
-        opacity: 0.7;
-        pointer-events: none;
-        animation: tapHintFade 2s ease forwards;
-      }
-      @keyframes tapHintFade {
-        0%   { opacity: 0.7; }
-        70%  { opacity: 0.7; }
-        100% { opacity: 0; }
-      }
 
       /* ── Per-character fire ignition ── */
       @keyframes char-ignite {
@@ -2845,15 +2830,6 @@
             }
           }
 
-          // "Tap to skip" hint on the very first paragraph of each beat
-          if (i === 0) {
-            const hint = document.createElement("span");
-            hint.className = "tap-skip-hint";
-            hint.textContent = "tap to skip";
-            para.el.style.position = "relative";
-            para.el.appendChild(hint);
-            setTimeout(() => hint.remove(), 2200);
-          }
 
           // Muted with key: instant reveal (no animation)
           if (S.muted) {
