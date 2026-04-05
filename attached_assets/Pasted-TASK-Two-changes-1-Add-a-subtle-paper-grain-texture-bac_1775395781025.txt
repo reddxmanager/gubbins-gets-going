@@ -1,0 +1,114 @@
+TASK: Two changes. (1) Add a subtle paper grain/texture background that works in both dark and light mode with a slight animated jitter. (2) Add optional ElevenLabs BYOK (bring your own key) with IP-based rate limiting for free users and tap-to-skip paragraphs. DO NOT touch story generation prompts, burn effect logic, Gubbins quips, scene images, or music.
+
+IMPORTANT: Read this ENTIRE prompt before writing any code.
+
+═══ CHANGE 1: BACKGROUND TEXTURE ═══
+
+In index.html, add a CSS-only paper grain texture overlay on body::after (body::before is already used for the mood glow):
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: -20px;
+      z-index: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+      opacity: 0.035;
+      animation: grainShift 0.8s steps(4) infinite;
+    }
+    body.light-mode::after { opacity: 0.06; }
+
+    @keyframes grainShift {
+      0%   { transform: translate(0, 0); }
+      25%  { transform: translate(-2px, 1px); }
+      50%  { transform: translate(1px, -1px); }
+      75%  { transform: translate(-1px, 2px); }
+      100% { transform: translate(0, 0); }
+    }
+
+The inset: -20px ensures the grain extends past edges so the jitter doesn't reveal gaps. Low opacity so it's felt not seen. Light mode gets slightly more visible grain. The steps(4) makes the jitter feel papery rather than smooth.
+
+═══ CHANGE 2: BYOK + RATE LIMIT + TAP TO SKIP ═══
+
+Two tiers:
+- FREE (no key): 1 story/day per IP. Full visual experience. NO TTS, NO SFX. Timer-based text reveal with tap-to-skip.
+- KEYED (provides ElevenLabs key): Unlimited stories. Full TTS, character voices, SFX, voice cloning — using THEIR key.
+
+── SERVER (server.js) ──
+
+1. BYOK KEY HANDLING: For the tts, voice-design, voice-clone, and sfx endpoints — check for header X-ElevenLabs-Key. If present, use THAT key for ElevenLabs API calls instead of the server's key. If not present, return 403: { error: "no_key" }
+
+   The server's own ELEVENLABS_API_KEY is ONLY used for loadVoicePool at startup. All user-facing TTS/voice/sfx calls require the user's key.
+
+   Modify elReq() to accept an optional apiKey parameter. Update all endpoints that call elReq or call ElevenLabs directly (tts, voice-design, voice-clone, sfx) to read the key from req.headers['x-elevenlabs-key'] and pass it through.
+
+2. RATE LIMITING:
+
+    const usageMap = new Map();
+    function checkUsage(ip, hasKey) {
+      if (hasKey) return true;
+      const today = new Date().toISOString().slice(0, 10);
+      const entry = usageMap.get(ip);
+      if (!entry || entry.date !== today) {
+        usageMap.set(ip, { count: 1, date: today });
+        return true;
+      }
+      if (entry.count >= 1) return false;
+      entry.count++;
+      return true;
+    }
+
+   In /spellbound-api/story, ONLY when beatNumber === 1:
+   - const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
+   - const hasKey = !!req.headers['x-elevenlabs-key'];
+   - if (!checkUsage(ip, hasKey)) return 429: { error: "daily_limit", message: "You've had your story for today! Come back tomorrow for another adventure." }
+   - beatNumber > 1 always allowed
+
+── CLIENT (index.html) ──
+
+3. BYOK UI: Add a NEW onboarding step for the ElevenLabs key. Insert it AFTER the theme picker step and BEFORE the voice clone step. Update the step count and step dot logic accordingly.
+
+   This step's content:
+   - Heading (Cinzel font, large): "Unlock Voices & Sound Effects"
+   - Subtext (italic, muted): "Spellbound uses ElevenLabs to give every character a unique voice — including yours."
+   - A prominent text input, type="password", centered, full width of the card
+   - Placeholder: "Paste your ElevenLabs API key"
+   - Below the input, a link: "Get a free key → elevenlabs.io" linking to https://elevenlabs.io target="_blank"
+   - Primary gold button: "Continue" — validates the key is not empty, saves to S.userElevenLabsKey and localStorage 'sb_el_key', advances to next step
+   - Below the button, small muted text styled as a clickable link: "Skip — I'll read without voices" — sets S.userElevenLabsKey to null and advances to next step, also skips the voice clone step entirely since cloning requires a key
+
+   On page load, if localStorage has 'sb_el_key', pre-fill the input and show a checkmark or "Key saved" indicator so returning users don't have to paste again.
+
+   If the user skips (no key), hide the voice clone step and go straight to the Begin step.
+4. PASS KEY IN REQUESTS: When S.userElevenLabsKey is set, add header X-ElevenLabs-Key to fetch calls for: /spellbound-api/tts, /spellbound-api/voice-design, /spellbound-api/voice-clone, /spellbound-api/sfx, and /spellbound-api/story. Do NOT send it to /scene-image or /voices.
+
+5. FREE USER FLOW (no key):
+   - Skip ALL TTS and SFX fetch calls entirely (do not fire them)
+   - Hide the voice clone area in onboarding. Show small note: "Add an ElevenLabs key to clone your voice"
+   - ALL paragraphs (narration and dialogue) reveal with timer-based burn animation:
+     const readTime = Math.min(Math.max(para.text.length * 0.06, 1.5), 6);
+   - Skip prompt TTS at end of beat
+   - Everything else works: burn animation, music, Gubbins quips (pre-baked MP3), scene images
+
+6. TAP TO SKIP: For ALL users (free and keyed). During paragraph reveal:
+   - Add click handler on each paragraph element
+   - Clicking a revealing paragraph immediately: stops current audio (if any), completes the reveal (clipPath='none', swap to para-done class), removes fire/warm elements, resolves the current promise so next paragraph starts
+   - CSS: add cursor:pointer to .para-unfurling
+   - Show a faint hint "tap to skip" on the first paragraph of each beat only, fade it out after 2 seconds
+
+7. HANDLE ERRORS:
+   - 403 from TTS/voice/sfx → silently skip (treat as no-key mode)
+   - 429 from story → show limit message in loading screen, hide retry button
+
+═══ DO NOT ═══
+- Add Replit auth or any sign-in
+- Touch story generation prompt or system prompt
+- Modify burn animation keyframes or fire particle logic (only add the skip behavior)
+- Change Gubbins quip MP3 playback
+- Change scene image logic
+- Change music logic
+- Add npm packages
+- Use the server's ElevenLabs key for user-facing TTS/voice/sfx calls
+
+FILES TO MODIFY: server.js, artifacts/spellbound/public/index.html

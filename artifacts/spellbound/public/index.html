@@ -187,6 +187,25 @@
         transition: background 2s ease;
         animation: glowBreath 9s ease-in-out infinite;
       }
+      body::after {
+        content: '';
+        position: fixed;
+        inset: -20px;
+        z-index: 0;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        background-size: 180px 180px;
+        opacity: 0.035;
+        animation: grainShift 0.8s steps(4) infinite;
+      }
+      body.light-mode::after { opacity: 0.06; }
+      @keyframes grainShift {
+        0%   { transform: translate(0, 0); }
+        25%  { transform: translate(-2px, 1px); }
+        50%  { transform: translate(1px, -1px); }
+        75%  { transform: translate(-1px, 2px); }
+        100% { transform: translate(0, 0); }
+      }
 
       #bgParticles {
         position: fixed;
@@ -452,6 +471,32 @@
       }
       .step-dot.done {
         background: var(--forest);
+      }
+      .el-key-link {
+        display: block;
+        margin-top: 0.6rem;
+        font-size: 0.85rem;
+        color: var(--gold);
+        text-decoration: none;
+        opacity: 0.85;
+      }
+      .el-key-link:hover { opacity: 1; }
+      .el-skip-link {
+        display: block;
+        margin-top: 0.8rem;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        opacity: 0.7;
+      }
+      .el-skip-link:hover { opacity: 1; }
+      .key-saved {
+        display: inline-block;
+        margin-left: 0.4rem;
+        color: #4caf50;
+        font-size: 0.9em;
       }
       .card h2 {
         font-family: "Cinzel", serif;
@@ -936,6 +981,22 @@
       .para-unfurling,
       .para-done {
         visibility: visible;
+      }
+      .para-unfurling { cursor: pointer; }
+      .tap-skip-hint {
+        position: absolute;
+        right: 0;
+        top: -1.4em;
+        font-size: 0.72em;
+        color: var(--gold);
+        opacity: 0.7;
+        pointer-events: none;
+        animation: tapHintFade 2s ease forwards;
+      }
+      @keyframes tapHintFade {
+        0%   { opacity: 0.7; }
+        70%  { opacity: 0.7; }
+        100% { opacity: 0; }
       }
 
       /* ── Per-character fire ignition ── */
@@ -1502,6 +1563,7 @@
           <div class="step-dot active" data-step="0"></div>
           <div class="step-dot" data-step="1"></div>
           <div class="step-dot" data-step="2"></div>
+          <div class="step-dot" data-step="3"></div>
         </div>
         <div class="step active" data-step="0">
           <h2>Wait 'til Gubbins Gets Going...</h2>
@@ -1584,9 +1646,29 @@
           </div>
         </div>
         <div class="step" data-step="2">
+          <h2>Unlock Voices &amp; Sound Effects</h2>
+          <p class="hint" style="font-style:italic;"><em>Spellbound uses ElevenLabs to give every character a unique voice — including yours.</em></p>
+          <div class="field">
+            <input
+              type="password"
+              id="inElKey"
+              placeholder="Paste your ElevenLabs API key"
+              autocomplete="off"
+              style="width:100%;text-align:center;"
+            />
+            <span id="keySavedBadge" class="key-saved" style="display:none;">&#10003; Key saved</span>
+            <a class="el-key-link" href="https://elevenlabs.io" target="_blank" rel="noopener">Get a free key &rarr; elevenlabs.io</a>
+          </div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="step2Back">Back</button>
+            <button class="primary-btn" id="step2Next" disabled>Continue</button>
+          </div>
+          <span class="el-skip-link" id="elSkipLink">Skip &mdash; I'll read without voices</span>
+        </div>
+        <div class="step" data-step="3">
           <h2>Give your hero a voice</h2>
           <p class="hint">Record yourself so your hero sounds like YOU</p>
-          <div class="clone-area">
+          <div class="clone-area" id="cloneArea">
             <div class="clone-prompt">
               Read this aloud: "I am a brave adventurer, ready for anything!
               Whether it is dragons or mysteries or something really, really
@@ -1611,7 +1693,7 @@
             <p class="clone-status" id="cloneStatus">Tap to start recording</p>
           </div>
           <div class="btn-row">
-            <button class="secondary-btn" id="step2Back">Back</button>
+            <button class="secondary-btn" id="step3Back">Back</button>
             <button class="secondary-btn" id="skipClone">Skip</button>
             <button class="primary-btn" id="beginBtn" disabled>Begin!</button>
           </div>
@@ -1886,7 +1968,15 @@
         sfxAudio: null,
         sfxPromise: null,
         sessionId: null,
+        userElevenLabsKey: localStorage.getItem("sb_el_key") || null,
       };
+
+      // Helper: returns headers object with ElevenLabs key when available
+      function elHeaders(extra) {
+        const h = { "Content-Type": "application/json", ...(extra || {}) };
+        if (S.userElevenLabsKey) h["X-ElevenLabs-Key"] = S.userElevenLabsKey;
+        return h;
+      }
 
       // Fetch hero fallback voice (and narrator) from server at startup
       (async () => {
@@ -2034,21 +2124,36 @@
         $("#inAge").value = "";
         $("#step0Next").disabled = true;
         $("#step1Next").disabled = true;
+        $("#step2Next").disabled = !S.userElevenLabsKey;
         $("#beginBtn").disabled = true;
         $("#cloneStatus").textContent = "Tap to start recording";
         $("#cloneTimer").textContent = "";
         document
           .querySelectorAll(".theme-btn")
           .forEach((b) => b.classList.remove("selected"));
+        // Pre-fill saved key
+        if (S.userElevenLabsKey) {
+          $("#inElKey").value = S.userElevenLabsKey;
+          $("#keySavedBadge").style.display = "";
+        }
       }
 
       function goStep(n) {
         currentStep = n;
-        // Stop Gubbins audio when moving back to step 0
         if (n === 0 && gubbinsAudio) {
           gubbinsAudio.pause();
           gubbinsAudio.onended = null;
           gubbinsAudio = null;
+        }
+        // When entering the clone step: hide clone area if no key; enable begin if skipping voices
+        if (n === 3) {
+          if (!S.userElevenLabsKey) {
+            $("#cloneArea").style.display = "none";
+            $("#cloneStatus").textContent = "Add an ElevenLabs key to clone your voice";
+            $("#beginBtn").disabled = false;
+          } else {
+            $("#cloneArea").style.display = "";
+          }
         }
         document
           .querySelectorAll(".step")
@@ -2077,7 +2182,26 @@
       };
       $("#step1Back").onclick = () => goStep(0);
       $("#step1Next").onclick = () => goStep(2);
+      // EL key step handlers
+      $("#inElKey").oninput = () => {
+        const v = $("#inElKey").value.trim();
+        $("#step2Next").disabled = !v;
+        $("#keySavedBadge").style.display = "none";
+      };
       $("#step2Back").onclick = () => goStep(1);
+      $("#step2Next").onclick = () => {
+        const key = $("#inElKey").value.trim();
+        if (!key) return;
+        S.userElevenLabsKey = key;
+        localStorage.setItem("sb_el_key", key);
+        goStep(3);
+      };
+      $("#elSkipLink").onclick = () => {
+        S.userElevenLabsKey = null;
+        localStorage.removeItem("sb_el_key");
+        goStep(3);
+      };
+      $("#step3Back").onclick = () => goStep(2);
       $("#skipClone").onclick = () => {
         S.heroVoiceId = null;
         startAdventure();
@@ -2151,7 +2275,7 @@
               try {
                 const r = await fetch("/spellbound-api/voice-clone", {
                   method: "POST",
-                  headers: { "Content-Type": "application/json" },
+                  headers: elHeaders(),
                   body: JSON.stringify({
                     audio: reader.result.split(",")[1],
                     mimeType: S.mediaRecorder.mimeType,
@@ -2168,7 +2292,7 @@
                     const playbackLine = `My name is ${$("#inName").value.trim() || "Hero"}, and this adventure is mine!`;
                     const pb = await fetch("/spellbound-api/tts", {
                       method: "POST",
-                      headers: { "Content-Type": "application/json" },
+                      headers: elHeaders(),
                       body: JSON.stringify({
                         text: playbackLine,
                         voiceId: d.voiceId,
@@ -2303,10 +2427,15 @@
         } catch (err) {
           stopLoadingCycle();
           console.error("Start error:", err);
-          $("#loadingText").textContent = "Something went wrong";
-          $("#loadingHint").textContent =
-            "Check your connection and try again.";
-          $("#retryBtn").style.display = "";
+          if (err.dailyLimit) {
+            $("#loadingText").textContent = "Story limit reached for today";
+            $("#loadingHint").textContent = err.message;
+            $("#retryBtn").style.display = "none";
+          } else {
+            $("#loadingText").textContent = "Something went wrong";
+            $("#loadingHint").textContent = "Check your connection and try again.";
+            $("#retryBtn").style.display = "";
+          }
         }
       }
 
@@ -2316,7 +2445,7 @@
       async function genBeat(heroAction) {
         const r = await fetch("/spellbound-api/story", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: elHeaders(),
           body: JSON.stringify({
             heroName: S.heroName,
             age: S.age,
@@ -2326,6 +2455,10 @@
             beatNumber: S.beatNumber,
           }),
         });
+        if (r.status === 429) {
+          const d = await r.json().catch(() => ({}));
+          throw Object.assign(new Error("daily_limit"), { dailyLimit: true, message: d.message || "Come back tomorrow for another adventure!" });
+        }
         if (!r.ok) throw new Error("Story gen failed");
         return r.json();
       }
@@ -2386,10 +2519,10 @@
         // Stop previous SFX; kick off background fetch for this beat's SFX
         if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
         S.sfxPromise = null;
-        if (beat.sfx_prompt && !S.muted) {
+        if (beat.sfx_prompt && !S.muted && S.userElevenLabsKey) {
           S.sfxPromise = fetch("/spellbound-api/sfx", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: elHeaders(),
             body: JSON.stringify({ text: beat.sfx_prompt }),
           }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
         }
@@ -2609,8 +2742,9 @@
           );
         }
 
-        // NOW pre-fetch TTS for all paragraphs in parallel
+        // NOW pre-fetch TTS for all paragraphs in parallel (returns null if no key)
         const ttsPromises = paragraphs.map(async (para) => {
+          if (!S.userElevenLabsKey) return null;
           try {
             const voiceId = await resolveVoiceId(para);
             const spkLower = para.speaker ? para.speaker.toLowerCase() : null;
@@ -2643,7 +2777,18 @@
             }
           }
 
-          if (S.muted || !audioData) {
+          // "Tap to skip" hint on the very first paragraph of each beat
+          if (i === 0) {
+            const hint = document.createElement("span");
+            hint.className = "tap-skip-hint";
+            hint.textContent = "tap to skip";
+            para.el.style.position = "relative";
+            para.el.appendChild(hint);
+            setTimeout(() => hint.remove(), 2200);
+          }
+
+          // Muted with key: instant reveal (no animation)
+          if (S.muted) {
             para.el.classList.remove("para-pending");
             para.el.classList.add("para-done");
             para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2651,38 +2796,61 @@
             continue;
           }
 
+          // Helper to complete a paragraph reveal immediately
+          const finishReveal = (audio) => {
+            if (audio) { audio.pause(); audio.onended = null; audio.onerror = null; S.currentAudio = null; }
+            para.el.style.clipPath = "none";
+            para.el.classList.remove("para-unfurling");
+            para.el.classList.add("para-done");
+            bookBody.querySelectorAll(".fire-bar,.line-warm").forEach((el) => el.remove());
+          };
+
+          if (!audioData) {
+            // Free user: timer-based burn reveal + tap-to-skip
+            const readTime = Math.min(Math.max(para.text.length * 0.06, 1.5), 6);
+            const revealPromise = revealWithLineFire(para.el, readTime, bookBody);
+            para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            await new Promise((resolve) => {
+              let done = false;
+              const cleanup = () => {
+                if (done) return;
+                done = true;
+                finishReveal(null);
+                resolve();
+              };
+              const skipHandler = () => cleanup();
+              para.el.addEventListener("click", skipHandler, { once: true });
+              setTimeout(cleanup, readTime * 1000 + 200);
+            });
+            await revealPromise.catch(() => {});
+            continue;
+          }
+
+          // Keyed user with audio: audio-paced burn reveal + tap-to-skip
           const audio = new Audio(`data:audio/mpeg;base64,${audioData}`);
           S.currentAudio = audio;
           const dur = await audioDur(audio);
           const unfurlDur = Math.max(dur * 0.9, 0.6);
-
-          // Line-by-line fire reveal runs in parallel with audio playback
-          const revealPromise = revealWithLineFire(
-            para.el,
-            unfurlDur,
-            bookBody,
-          );
-
-          // Smoothly scroll so the active paragraph is always in view
+          const revealPromise = revealWithLineFire(para.el, unfurlDur, bookBody);
           para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
           await new Promise((resolve) => {
             const cleanup = () => {
-              para.el.style.clipPath = "none";
-              para.el.classList.remove("para-unfurling");
-              para.el.classList.add("para-done");
-              // Clear any lingering fire/warm elements
-              bookBody
-                .querySelectorAll(".fire-bar,.line-warm")
-                .forEach((el) => el.remove());
+              finishReveal(null);
               resolve();
             };
+            const skipHandler = () => {
+              finishReveal(audio);
+              revealPromise.catch(() => {});
+              resolve();
+            };
+            para.el.addEventListener("click", skipHandler, { once: true });
             audio.play().catch(() => {
               revealPromise.catch(() => {});
               cleanup();
             });
-            audio.onended = cleanup;
-            audio.onerror = cleanup;
+            audio.onended = () => { para.el.removeEventListener("click", skipHandler); cleanup(); };
+            audio.onerror = () => { para.el.removeEventListener("click", skipHandler); cleanup(); };
           });
 
           await revealPromise.catch(() => {});
@@ -2715,8 +2883,10 @@
         if (!S.muted) {
           try {
             const promptAudio = await getTTS(promptTxt, promptVoice);
-            const pa = new Audio(`data:audio/mpeg;base64,${promptAudio}`);
-            pa.play().catch(() => {});
+            if (promptAudio) {
+              const pa = new Audio(`data:audio/mpeg;base64,${promptAudio}`);
+              pa.play().catch(() => {});
+            }
           } catch {}
         }
 
@@ -2978,13 +3148,15 @@
       // VOICE DESIGN
       // ─────────────────────────────────────────────
       async function designVoice(name, description) {
+        if (!S.userElevenLabsKey) return; // no key — skip voice design entirely
         const key = name.toLowerCase(); // always store lowercase to match resolveVoiceId
         try {
           const r = await fetch("/spellbound-api/voice-design", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: elHeaders(),
             body: JSON.stringify({ characterName: name, description }),
           });
+          if (r.status === 403) return; // no_key fallthrough
           const d = await r.json();
           if (d.voiceId) {
             S.voiceMap[key] = d.voiceId;
@@ -3002,13 +3174,15 @@
       // AUDIO HELPERS
       // ─────────────────────────────────────────────
       async function getTTS(text, voiceId, voiceSettings) {
+        if (!S.userElevenLabsKey) return null; // free user — no TTS
         const body = { text, voiceId };
         if (voiceSettings) body.voiceSettings = voiceSettings;
         const r = await fetch("/spellbound-api/tts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: elHeaders(),
           body: JSON.stringify(body),
         });
+        if (r.status === 403) return null; // no_key — treat as silent
         if (!r.ok) throw new Error("TTS failed");
         return (await r.json()).audio;
       }

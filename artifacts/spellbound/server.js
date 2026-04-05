@@ -38,15 +38,30 @@ const voiceCache = new Map(); // characterKey(lowercase) → voiceId
 let charVoicePool = []; // { id, name, tags[] }
 let heroFallbackVoice = null; // first young-ish voice in pool, used when hero has no clone
 
-function elReq(path, opts = {}) {
+function elReq(path, opts = {}, apiKey) {
   return fetch(`https://api.elevenlabs.io${path}`, {
     ...opts,
     headers: {
-      "xi-api-key": EL,
+      "xi-api-key": apiKey || EL,
       "Content-Type": "application/json",
       ...(opts.headers || {}),
     },
   });
+}
+
+// ── IP-based daily rate limiting (free users: 1 story/day) ──────────
+const usageMap = new Map();
+function checkUsage(ip, hasKey) {
+  if (hasKey) return true;
+  const today = new Date().toISOString().slice(0, 10);
+  const entry = usageMap.get(ip);
+  if (!entry || entry.date !== today) {
+    usageMap.set(ip, { count: 1, date: today });
+    return true;
+  }
+  if (entry.count >= 1) return false;
+  entry.count++;
+  return true;
 }
 
 function buildTags(voice) {
@@ -418,6 +433,17 @@ function fixTypos(text) {
 app.post("/spellbound-api/story", async (req, res) => {
   try {
     const { heroName, age, theme, history, heroAction, beatNumber } = req.body;
+    // Rate limit: free users get 1 story start per IP per day
+    if (beatNumber === 1) {
+      const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
+      const hasKey = !!req.headers['x-elevenlabs-key'];
+      if (!checkUsage(ip, hasKey)) {
+        return res.status(429).json({
+          error: "daily_limit",
+          message: "You've had your story for today! Come back tomorrow for another adventure.",
+        });
+      }
+    }
     const msgs = [];
     if (beatNumber === 1) {
       msgs.push({ role: "user", content: "Begin the story now with beat 1." });
@@ -506,6 +532,9 @@ app.post("/spellbound-api/story", async (req, res) => {
 // ── Voice Design ─────────────────────────────────────────────────────
 app.post("/spellbound-api/voice-design", async (req, res) => {
   try {
+    const userKey = req.headers['x-elevenlabs-key'];
+    if (!userKey) return res.status(403).json({ error: "no_key" });
+
     const { characterName, description } = req.body;
     if (!characterName)
       return res.status(400).json({ error: "Missing characterName" });
@@ -524,7 +553,7 @@ app.post("/spellbound-api/voice-design", async (req, res) => {
           text: sample,
           auto_generate_text: false,
         }),
-      });
+      }, userKey);
       if (pr.ok) {
         const pd = await pr.json();
         const gvid = pd.previews?.[0]?.generated_voice_id;
@@ -537,7 +566,7 @@ app.post("/spellbound-api/voice-design", async (req, res) => {
               generated_voice_id: gvid,
               labels: { source: "spellbound", character: characterName },
             }),
-          });
+          }, userKey);
           if (cr.ok) {
             const vd = await cr.json();
             if (vd.voice_id) {
@@ -580,6 +609,9 @@ app.post("/spellbound-api/voice-design", async (req, res) => {
 // ── Voice Clone ──────────────────────────────────────────────────────
 app.post("/spellbound-api/voice-clone", async (req, res) => {
   try {
+    const userKey = req.headers['x-elevenlabs-key'];
+    if (!userKey) return res.status(403).json({ error: "no_key" });
+
     const { audio, mimeType, heroName } = req.body;
     const buf = Buffer.from(audio, "base64");
     const bd = "----SBClone" + Date.now();
@@ -598,7 +630,7 @@ app.post("/spellbound-api/voice-clone", async (req, res) => {
     const r = await fetch("https://api.elevenlabs.io/v1/voices/add", {
       method: "POST",
       headers: {
-        "xi-api-key": EL,
+        "xi-api-key": userKey,
         "Content-Type": `multipart/form-data; boundary=${bd}`,
       },
       body,
@@ -619,10 +651,12 @@ app.post("/spellbound-api/voice-clone", async (req, res) => {
 // ── TTS — with narrator fallback if character voice fails ───────────
 app.post("/spellbound-api/tts", async (req, res) => {
   try {
+    const userKey = req.headers['x-elevenlabs-key'];
+    if (!userKey) return res.status(403).json({ error: "no_key" });
+
     const { text, voiceId, voiceSettings: clientSettings } = req.body;
     const primaryVid = voiceId || NARRATOR;
     const isNarrator = primaryVid === NARRATOR;
-    // Client may pass custom settings (e.g. robot voices); otherwise use sensible defaults
     const settings =
       clientSettings ||
       (isNarrator
@@ -646,7 +680,7 @@ app.post("/spellbound-api/tts", async (req, res) => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "xi-api-key": EL,
+            "xi-api-key": userKey,
             Accept: "audio/mpeg",
           },
           body: JSON.stringify({
@@ -753,11 +787,14 @@ app.get('/spellbound-api/scene-image', async (req, res) => {
 // ── Sound Effects ────────────────────────────────────────────────────
 app.post('/spellbound-api/sfx', async (req, res) => {
   try {
+    const userKey = req.headers['x-elevenlabs-key'];
+    if (!userKey) return res.status(403).json({ error: "no_key" });
+
     const { text } = req.body;
     if(!text) return res.status(400).json({ error:'Missing text' });
     const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
       method:'POST',
-      headers: { 'xi-api-key':EL, 'Content-Type':'application/json', 'Accept':'audio/mpeg' },
+      headers: { 'xi-api-key': userKey, 'Content-Type':'application/json', 'Accept':'audio/mpeg' },
       body: JSON.stringify({
         text: text.slice(0, 200),
         duration_seconds: 4.0,
