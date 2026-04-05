@@ -185,9 +185,15 @@ function assignVoice(description, characterName) {
   const desc = ((description || "") + " " + (characterName || "")).toLowerCase();
   const used = new Set(voiceCache.values());
 
-  // Gender intentionally excluded — voices are matched on personality/tone only
-  // so characters of any gender (or no specified gender) get the best-fit voice
-  // based on age, affect, and vocal texture alone.
+  // Gender detection — description should start with "Male - " or "Female - "
+  // (enforced in the Claude prompt). Also catches pronouns and role words.
+  // Both a BONUS for the right gender AND a PENALTY for the wrong gender
+  // are applied so a well-matching wrong-gender voice cannot win.
+  const isFemale =
+    /\b(female|woman|girl|she\b|her\b|queen|princess|lady|witch|mermaid|merfolk|siren|nymph|fairy|fae|enchantress|sorceress|goddess)\b/.test(desc);
+  const isMale =
+    /\b(male|man|boy|he\b|his\b|king|prince|wizard|knight|duke|lord|guard|soldier|captain|sergeant|sheriff|outlaw|rogue|merchant|blacksmith)\b/.test(desc);
+
   const isVillain =
     /\b(villain|evil|wicked|sinister|dark|corrupt|menacing|cruel|scheming|treacherous|warlord)\b/.test(
       desc,
@@ -219,6 +225,11 @@ function assignVoice(description, characterName) {
     for (const tag of v.tags) {
       if (desc.includes(tag)) score += 2;
     }
+    // Gender: correct match earns +8, wrong gender costs -8 so it can't win
+    if (isFemale && v.tags.includes("female")) score += 8;
+    if (isMale   && v.tags.includes("male"))   score += 8;
+    if (isFemale && !isMale && v.tags.includes("male"))   score -= 8;
+    if (isMale   && !isFemale && v.tags.includes("female")) score -= 8;
     if (isVillain && v.tags.includes("villain")) score += 7;
     if (isOld && v.tags.includes("old")) score += 7;
     if (isBritish && v.tags.includes("british")) score += 5;
@@ -236,8 +247,8 @@ function assignVoice(description, characterName) {
         v.tags.includes("reassuring"))
     )
       score -= 4;
-    // Slight tie-break: prefer neutral voices when nothing else matches
-    if (score === 0 && v.tags.includes("neutral")) score += 1;
+    // Tie-break: prefer neutral voices when gender isn't specified
+    if (!isFemale && !isMale && v.tags.includes("neutral")) score += 1;
     if (score > bestScore) {
       bestScore = score;
       best = v.id;
@@ -370,7 +381,7 @@ RULES:
 4. Character dialogue ALWAYS on its own separate line: [CHARACTER_NAME]: "Dialogue here." — NEVER embed dialogue inside a narration sentence. Break it to its own line first.
 5. The hero SPEAKS too! Write 1-2 lines of hero dialogue per beat using [${name}]: "Dialogue here." format. The hero is a character in this story, not just "you". Mix second-person narration with direct hero speech.
 6. Introduce 1-2 memorable characters in the first 3 beats.
-7. For EVERY new character, include a voice description in new_characters. Be vivid: age, gender, accent, vocal quality, emotion. E.g. "A gruff elderly dwarf with a deep gravelly voice, northern accent, grumpy but secretly warm"
+7. For EVERY new character, include a voice description in new_characters. ALWAYS start with "Male - " or "Female - ", then describe age, accent, vocal quality, emotion. E.g. "Male - gruff elderly dwarf, deep gravelly voice, northern accent, grumpy but secretly warm" or "Female - young elven archer, bright clear voice, nervous energy, secretly courageous"
 8. Track continuity perfectly.
 9. Incorporate hero's responses naturally. Roll with wild/silly input.
 10. After beat 12, steer toward climax. Beat 15 MUST be the final, satisfying conclusion — no exceptions.
