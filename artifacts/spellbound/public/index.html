@@ -245,7 +245,7 @@
       }
       /* Slow spin only while parked (narration is playing) */
       #gubbins.parked .gubbins-body {
-        animation: gubbinsSpin 10s linear infinite;
+        animation: gubbinsSpin 18s linear infinite;
       }
       @keyframes gubbinsSpin {
         from { transform: rotate(0deg); }
@@ -283,10 +283,13 @@
       #gubbins.parked {
         animation: none;
         transform: none;
-        left: 3vw;
-        top: 35vh;
-        width: 110px;
-        opacity: 0.6;
+        /* Horizontally centred in the margin left of the book.
+           Book left edge ≈ calc(50% - 240px); midpoint = calc(25% - 120px).
+           Subtract half Gubbins width (75px) to centre him: calc(25% - 195px). */
+        left: calc(25% - 195px);
+        top: 5vh;
+        width: 150px;
+        opacity: 0.65;
         transition: left 0.5s ease, top 0.5s ease, width 0.5s ease, opacity 0.5s ease;
       }
       @keyframes gubbinsFloat {
