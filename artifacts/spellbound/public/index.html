@@ -2672,9 +2672,10 @@
         const storyText = $("#storyText");
         const paragraphs = [];
 
-        // Split a line that may have [Speaker]: "..." embedded mid-sentence
-        // Returns array of sub-lines: narration prefix, dialogue(s), narration tail
-        function splitMidLine(line) {
+        // Split a line that may have [Speaker]: "..." embedded mid-sentence.
+        // Also catches bare trailing quotes and attributes them to prevSpeaker
+        // when Claude writes: "Narration prose. "Continued dialogue without tag.""
+        function splitMidLine(line, prevSpeaker) {
           if (/^\[[^\]]+\]:/.test(line)) return [line]; // already starts with speaker
           const re = /\[([^\]]+)\]:\s*"([^"]*)"/g;
           let m, lastIdx = 0;
@@ -2686,18 +2687,37 @@
             lastIdx = m.index + m[0].length;
           }
           const tail = line.slice(lastIdx).trim();
-          if (tail) parts.push(tail);
+          if (tail) {
+            // If we have a known speaker, check whether the tail ends with a
+            // bare "quoted string" — if so, split it off and attribute it
+            if (prevSpeaker) {
+              const trailingQ = tail.match(/^([\s\S]*?)\s*"([^"]+)"\s*$/);
+              if (trailingQ) {
+                const narPart = trailingQ[1].trim();
+                const qPart   = trailingQ[2];
+                if (narPart) parts.push(narPart); // narration prefix
+                parts.push(`[${prevSpeaker}]: "${qPart}"`); // attributed quote
+              } else {
+                parts.push(tail);
+              }
+            } else {
+              parts.push(tail);
+            }
+          }
           return parts.length > 0 ? parts : [line];
         }
 
+        let lastSpeaker = null; // tracks most recent speaker for bare-quote attribution
+
         for (const rawLine of lines) {
-          const subLines = splitMidLine(rawLine);
+          const subLines = splitMidLine(rawLine, lastSpeaker);
           for (const line of subLines) {
           if (line.includes("[THE END]")) continue;
           // Match [Speaker]: optionally followed by quoted or unquoted dialogue
           const speakerMatch = line.match(/^\[([^\]]+)\]:\s*/);
           if (speakerMatch) {
             const speaker = speakerMatch[1];
+            lastSpeaker = speaker; // remember for subsequent bare-quote lines
             const rest = line.slice(speakerMatch[0].length);
             // Try to extract a quoted section — anything in the first "..." block
             const quotedMatch = rest.match(/^"([^"]+)"(.*)/s);

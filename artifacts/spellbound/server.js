@@ -378,7 +378,7 @@ RULES:
 1. Each response = ONE story beat: 2-3 short paragraphs of vivid narrative.
 2. End every beat at a moment of tension, wonder, or decision.
 3. End with a question to the hero.
-4. Character dialogue ALWAYS on its own separate line: [CHARACTER_NAME]: "Dialogue here." — NEVER embed dialogue inside a narration sentence. Break it to its own line first.
+4. Character dialogue ALWAYS on its own tagged line: [CHARACTER_NAME]: "Dialogue here." — NEVER end a narration paragraph with a bare quote. If the same character speaks multiple sentences, give EACH its own tagged line: [CHARACTER_NAME]: "First." then [CHARACTER_NAME]: "Continuing here." Never write narration that bleeds into untagged speech.
 5. The hero SPEAKS too! Write 1-2 lines of hero dialogue per beat using [${name}]: "Dialogue here." format. The hero is a character in this story, not just "you". Mix second-person narration with direct hero speech.
 6. Introduce 1-2 memorable characters in the first 3 beats.
 7. For EVERY new character, include a voice description in new_characters. ALWAYS start with "Male - " or "Female - ", then describe age, accent, vocal quality, emotion. E.g. "Male - gruff elderly dwarf, deep gravelly voice, northern accent, grumpy but secretly warm" or "Female - young elven archer, bright clear voice, nervous energy, secretly courageous"
