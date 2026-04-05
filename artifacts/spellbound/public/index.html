@@ -1422,6 +1422,69 @@
         opacity: 1;
         color: var(--ruby);
       }
+      .lib-read {
+        padding: 0.25rem 0.7rem;
+        border: 1.5px solid rgba(201, 168, 76, 0.45);
+        border-radius: 999px;
+        background: none;
+        color: var(--text-muted);
+        font-family: "Quicksand", sans-serif;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.18s, color 0.18s, border-color 0.18s;
+      }
+      .lib-read:hover {
+        background: rgba(201, 168, 76, 0.12);
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+      .chapter-divider {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        margin: 2rem 0 1rem;
+      }
+      .chapter-divider::before,
+      .chapter-divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--gold);
+        opacity: 0.3;
+      }
+      .chapter-div-lbl {
+        font-family: "Cinzel", serif;
+        font-size: 0.7rem;
+        letter-spacing: 0.12em;
+        color: var(--gold);
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .hero-response-line {
+        font-family: "Libre Baskerville", Georgia, serif;
+        font-size: 0.88rem;
+        font-style: italic;
+        color: var(--text-muted);
+        margin: 0.3em 0 1.2em;
+        padding-left: 1em;
+        border-left: 2px solid rgba(201,168,76,0.3);
+        opacity: 0.8;
+      }
+      .read-mode-footer {
+        text-align: center;
+        margin-top: 2.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(201, 168, 76, 0.2);
+      }
+      .read-mode-end {
+        font-family: "Cinzel", serif;
+        font-size: 1rem;
+        color: var(--gold);
+        letter-spacing: 0.15em;
+        margin-bottom: 1.2rem;
+        opacity: 0.85;
+      }
       .resumed-text {
         color: var(--text);
         font-family: "Libre Baskerville", Georgia, serif;
@@ -1971,6 +2034,7 @@
         sessionId: null,
         userElevenLabsKey: localStorage.getItem("sb_el_key") || null,
         abortCallback: null, // called to unblock timer-based reveal when narration is aborted
+        readMode: false,  // true when viewing a saved story (no input controls)
       };
 
       // Helper: returns headers object with ElevenLabs key when available
@@ -2419,6 +2483,7 @@
         S.voiceMap = {};
         S.voiceDesignPromises = {};
         S.sessionId = Date.now().toString();
+        S.readMode = false;
         show("loading");
         startLoadingCycle("Opening your story…");
         playGubbinsHereWeGo();
@@ -3265,6 +3330,15 @@
       };
 
       $("#endBtn").onclick = () => {
+        if (S.readMode) {
+          // In read mode: just go back to library, no confirm needed
+          S.readMode = false;
+          const pm = [...document.body.classList].find(c => c.startsWith("mood-"));
+          if (pm) document.body.classList.remove(pm);
+          renderLibrary();
+          show("library");
+          return;
+        }
         if (confirm("End the story here?")) {
           if (S.currentAudio) {
             S.currentAudio.pause();
@@ -3597,13 +3671,21 @@
         <div class="lib-meta">${a.heroName} | ${a.beats} chapter${a.beats !== 1 ? "s" : ""} | ${a.date}</div>
       </div>
       <div class="lib-actions">
-        ${inProgress ? `<button class="lib-resume" data-idx="${i}" title="Resume">Resume</button>` : ""}
+        <button class="lib-read" data-idx="${i}" title="Read story">Read</button>
+        ${inProgress ? `<button class="lib-resume" data-idx="${i}" title="Continue story">Continue</button>` : ""}
         <button class="lib-del" data-idx="${i}" title="Delete">&times;</button>
       </div>
     </li>`;
             }
           )
           .join("");
+        list.querySelectorAll(".lib-read").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const idx = parseInt(btn.dataset.idx);
+            readAdventure(adventures[idx]);
+          };
+        });
         list.querySelectorAll(".lib-resume").forEach((btn) => {
           btn.onclick = (e) => {
             e.stopPropagation();
@@ -3626,7 +3708,119 @@
         });
       }
 
+      function readAdventure(adv) {
+        S.heroName = adv.heroName;
+        S.age = adv.age;
+        S.theme = adv.theme;
+        S.voiceMap = adv.voiceMap || {};
+        S.settingsMap = adv.settingsMap || {};
+        S.heroVoiceId = adv.heroVoiceId || null;
+        S.history = adv.history || [];
+        S.readMode = true;
+
+        const history = S.history;
+        show("storybook");
+
+        // Apply mood from last chapter
+        const lastBeat = history.length > 0 ? history[history.length - 1].beat : null;
+        const prevMood = [...document.body.classList].find(c => c.startsWith("mood-"));
+        if (prevMood) document.body.classList.remove(prevMood);
+        if (lastBeat && lastBeat.mood) document.body.classList.add(`mood-${lastBeat.mood}`);
+
+        // Header
+        $("#beatLbl").textContent = adv.title || `${adv.heroName}'s Adventure`;
+        $("#moodLbl").textContent = "";
+        updateChapterDots(history.length);
+
+        // Hide all interaction controls
+        hideInputs();
+        noMicBtn.classList.remove("vis");
+        $("#promptArea").classList.remove("vis");
+        $("#suggChips").innerHTML = "";
+
+        // Build story content
+        const storyText = $("#storyText");
+        storyText.innerHTML = "";
+
+        history.forEach((entry, idx) => {
+          const beat = entry.beat;
+          const response = entry.response || "";
+
+          // Chapter divider before each chapter
+          const divider = document.createElement("div");
+          divider.className = "chapter-divider";
+          divider.innerHTML = `<span class="chapter-div-lbl">Chapter ${beat.beat_number || idx + 1}</span>`;
+          storyText.appendChild(divider);
+
+          // Narrative paragraphs
+          (beat.narrative || "").split("\n").forEach(line => {
+            if (!line.trim()) return;
+            const p = document.createElement("p");
+            p.className = "resumed-text";
+            p.textContent = line;
+            storyText.appendChild(p);
+          });
+
+          // Dialogue lines
+          (beat.dialogue || []).forEach(d => {
+            const p = document.createElement("p");
+            p.className = "resumed-text";
+            p.style.fontStyle = "italic";
+            p.textContent = `${d.speaker}: \u201c${d.text}\u201d`;
+            storyText.appendChild(p);
+          });
+
+          // Hero's response shown between chapters (but not after the final beat)
+          if (response && idx < history.length - 1) {
+            const r = document.createElement("p");
+            r.className = "hero-response-line";
+            r.textContent = `\u2726 ${adv.heroName}: \u201c${response}\u201d`;
+            storyText.appendChild(r);
+          }
+        });
+
+        // Footer
+        const footer = document.createElement("div");
+        footer.className = "read-mode-footer";
+        if (adv.isComplete) {
+          const endMark = document.createElement("div");
+          endMark.className = "read-mode-end";
+          endMark.textContent = "\u2014 The End \u2014";
+          footer.appendChild(endMark);
+        }
+        const footerActions = document.createElement("div");
+        footerActions.style.cssText = "display:flex;gap:0.8rem;justify-content:center;flex-wrap:wrap;";
+        const backBtn = document.createElement("button");
+        backBtn.className = "secondary-btn";
+        backBtn.textContent = "Back to Library";
+        backBtn.onclick = () => {
+          S.readMode = false;
+          const pm = [...document.body.classList].find(c => c.startsWith("mood-"));
+          if (pm) document.body.classList.remove(pm);
+          renderLibrary();
+          show("library");
+        };
+        footerActions.appendChild(backBtn);
+        if (!adv.isComplete) {
+          const contBtn = document.createElement("button");
+          contBtn.className = "primary-btn";
+          contBtn.style.cssText = "padding:0.7rem 1.5rem;font-size:0.85rem;";
+          contBtn.textContent = "Continue Story";
+          contBtn.onclick = () => {
+            S.readMode = false;
+            resumeAdventure(adv);
+          };
+          footerActions.appendChild(contBtn);
+        }
+        footer.appendChild(footerActions);
+        storyText.appendChild(footer);
+
+        // Scroll to top of book body
+        $("#bookBody").scrollTop = 0;
+      }
+
       function resumeAdventure(adv) {
+        S.readMode = false;
         S.heroName = adv.heroName;
         S.age = adv.age;
         S.theme = adv.theme;
