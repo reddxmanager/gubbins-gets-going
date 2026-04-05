@@ -232,7 +232,7 @@
         opacity: 0;
         pointer-events: none;
         transition: opacity 0.6s ease;
-        z-index: 1;
+        z-index: 2;
         flex-direction: column;
       }
       .screen.active {
@@ -254,14 +254,14 @@
         overflow-y: auto;
         max-height: 92vh;
         position: relative;
-        z-index: 2;
+        z-index: 3;
       }
 
       /* ── Gubbins character ── */
       #gubbins {
         position: fixed;
         width: 180px;
-        z-index: 0;
+        z-index: 1;
         pointer-events: none;
         left: 50%;
         top: 50%;
@@ -307,7 +307,7 @@
         left: calc(50% - 160px);
         top: 24px;
         width: 320px;
-        z-index: 3;
+        z-index: 5;
       }
       /* Parked in left margin beside the book during narration */
       #gubbins.parked {
