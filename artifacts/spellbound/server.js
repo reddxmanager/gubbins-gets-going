@@ -356,7 +356,7 @@ RULES:
 7. For EVERY new character, include a voice description in new_characters. Be vivid: age, gender, accent, vocal quality, emotion. E.g. "A gruff elderly dwarf with a deep gravelly voice, northern accent, grumpy but secretly warm"
 8. Track continuity perfectly.
 9. Incorporate hero's responses naturally. Roll with wild/silly input.
-10. After beat 12, steer toward climax. By beat 15-18, satisfying conclusion.
+10. After beat 12, steer toward climax. Beat 15 MUST be the final, satisfying conclusion — no exceptions.
 11. On final beat: "[THE END]" on its own line, then 2-sentence summary + gentle moral.
 12. Spell every word correctly. Proofread before responding. Never write common misspellings like "sudenly", "definately", "occured", "recieve", etc.
 
@@ -367,8 +367,16 @@ STRICT JSON RESPONSE (no markdown fences):
 "adventure_title" = only on final beat. null otherwise.`;
 }
 
+const MAX_BEATS = 15;
+
 function contPrompt(name, action, num) {
-  return `"${name}" responds: "${action}"\n\nContinue with beat ${num}. Same JSON. Only new_characters if brand new.`;
+  let closing = "";
+  if (num >= MAX_BEATS) {
+    closing = `\n\nIMPORTANT: This is beat ${num} and the story MUST end here. Bring the adventure to a satisfying conclusion this beat. Set "is_ending": true, include "[THE END]" on its own line at the end of the narrative, followed by a 2-sentence summary and a gentle moral. Set "adventure_title" to the story's title.`;
+  } else if (num >= MAX_BEATS - 2) {
+    closing = `\n\nNote: Beat ${num} of ${MAX_BEATS}. The story must reach its climax and conclude within the next ${MAX_BEATS - num + 1} beat(s). Begin wrapping up all plot threads now.`;
+  }
+  return `"${name}" responds: "${action}"\n\nContinue with beat ${num}. Same JSON. Only new_characters if brand new.${closing}`;
 }
 
 // Quick post-processing pass to correct common Claude spelling errors
@@ -475,6 +483,15 @@ app.post("/spellbound-api/story", async (req, res) => {
         prompt_to_hero: "What do you do?",
         is_ending: false,
       };
+    }
+    // Hard cap: force ending at MAX_BEATS regardless of what Claude returned
+    if (beatNumber >= MAX_BEATS && !p.is_ending) {
+      p.is_ending = true;
+      if (!p.narrative.includes("[THE END]")) {
+        p.narrative += "\n\n[THE END]\n\nAnd so the adventure came to a wonderful close, with our hero having grown wiser and braver for everything they faced. May your own story be just as grand.";
+      }
+      if (!p.adventure_title) p.adventure_title = "The Grand Adventure";
+      console.log(`[story] Hard-capped ending at beat ${beatNumber}`);
     }
     // Correct common spelling errors in the generated narrative
     if (p.narrative) p.narrative = fixTypos(p.narrative);
