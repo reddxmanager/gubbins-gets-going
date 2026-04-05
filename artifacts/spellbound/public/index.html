@@ -1969,6 +1969,7 @@
         sfxPromise: null,
         sessionId: null,
         userElevenLabsKey: localStorage.getItem("sb_el_key") || null,
+        abortCallback: null, // called to unblock timer-based reveal when narration is aborted
       };
 
       // Helper: returns headers object with ElevenLabs key when available
@@ -2114,6 +2115,7 @@
 
       function resetOnboarding() {
         selectedTheme = "";
+        currentStep = 0;
         document.querySelectorAll(".step").forEach((s, i) => {
           s.classList.toggle("active", i === 0);
         });
@@ -2806,7 +2808,7 @@
           };
 
           if (!audioData) {
-            // Free user: timer-based burn reveal + tap-to-skip
+            // Free user: timer-based burn reveal + tap-to-skip + abort-on-mic
             const readTime = Math.min(Math.max(para.text.length * 0.06, 1.5), 6);
             const revealPromise = revealWithLineFire(para.el, readTime, bookBody);
             para.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2815,9 +2817,11 @@
               const cleanup = () => {
                 if (done) return;
                 done = true;
+                S.abortCallback = null;
                 finishReveal(null);
                 resolve();
               };
+              S.abortCallback = cleanup; // mic press can call this
               const skipHandler = () => cleanup();
               para.el.addEventListener("click", skipHandler, { once: true });
               setTimeout(cleanup, readTime * 1000 + 200);
@@ -3329,6 +3333,7 @@
           S.currentAudio.dispatchEvent(new Event("ended")); // resolve any awaiting promise
           S.currentAudio = null;
         }
+        if (S.abortCallback) { S.abortCallback(); S.abortCallback = null; } // unblock timer reveals
         if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
         gubbinsRestoreOrbit();
         try {
