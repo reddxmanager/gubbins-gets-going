@@ -2000,13 +2000,11 @@
           .querySelectorAll(".screen")
           .forEach((s) => s.classList.remove("active"));
         document.getElementById(id).classList.add("active");
-        // Gubbins bounces playfully during loading; clear it on any other screen
-        const gb = document.getElementById("gubbins");
+        // Gubbins bounces on the loading screen; stop any active bounce otherwise
         if (id === "loading") {
-          gb.classList.remove("fc", "talking", "parked");
-          gb.classList.add("bouncing");
+          gubbinsStartBouncing();
         } else {
-          gb.classList.remove("bouncing");
+          gubbinsStopBouncing();
         }
         // Re-enforce stored theme on every screen change
         applyStoredTheme();
@@ -2117,6 +2115,28 @@
       function gubbinsRestoreOrbit() {
         // Resume orbit, hide mouth overlay and parked state
         gubbinsEl.classList.remove("fc", "talking", "parked");
+      }
+
+      // Force bouncing animation via inline style so no CSS specificity fight can stop it
+      function gubbinsStartBouncing() {
+        gubbinsEl.classList.remove("fc", "talking", "parked");
+        gubbinsEl.classList.add("bouncing");
+        gubbinsEl.style.animation = "gubbinsPage 3.6s ease-in-out infinite";
+        gubbinsEl.style.left = "50%";
+        gubbinsEl.style.top = "40%";
+        gubbinsEl.style.width = "140px";
+        gubbinsEl.style.opacity = "1";
+        gubbinsEl.style.zIndex = "9999";
+      }
+
+      function gubbinsStopBouncing() {
+        gubbinsEl.classList.remove("bouncing");
+        gubbinsEl.style.animation = "";
+        gubbinsEl.style.left = "";
+        gubbinsEl.style.top = "";
+        gubbinsEl.style.width = "";
+        gubbinsEl.style.opacity = "";
+        gubbinsEl.style.zIndex = "";
       }
 
       function playGubbinsAudio(src) {
@@ -2274,6 +2294,7 @@
       };
       $("#onboardingClose").onclick = () => {
         clearTimeout(idleTimer);
+        stopGubbinsAudio();
         show("title-screen");
         updateLibCount();
       };
@@ -2948,9 +2969,9 @@
           await revealPromise.catch(() => {});
         }
 
-        // Narration done — unpark Gubbins
+        // Narration done — keep Gubbins spinning in the corner while user thinks/records
         S.isNarrating = false;
-        gubbinsRestoreOrbit();
+        gubbinsShowParked();
 
         // Ending check
         if (beat.is_ending || narrative.includes("[THE END]")) {
@@ -3449,7 +3470,8 @@
         }
         if (S.abortCallback) { S.abortCallback(); S.abortCallback = null; } // unblock timer reveals
         if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
-        gubbinsRestoreOrbit();
+        // Keep Gubbins spinning in the corner while user records
+        gubbinsShowParked();
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
@@ -3589,15 +3611,20 @@
         }, 3500);
 
         try {
-          // Play a Gubbins quip while the next beat is being generated
-          const quipPromise = playGubbinsQuip();
-          const beat = await genBeat(heroText);
-          // Wait for quip to finish before showing the beat
-          await quipPromise;
+          // Kick off API generation immediately
+          const beatPromise = genBeat(heroText);
+          // Quip pops Gubbins up front-and-centre; wait for it to finish
+          await playGubbinsQuip();
+          // After quip: bounce around while the next chapter finishes generating
+          gubbinsStartBouncing();
+          const beat = await beatPromise;
+          // Beat ready — stop bouncing before handing off to displayBeat
+          gubbinsStopBouncing();
           clearInterval(procCycle);
           hideProc();
           await displayBeat(beat);
         } catch (err) {
+          gubbinsStopBouncing();
           clearInterval(procCycle);
           console.error(err);
           $("#procTxt").textContent = "Something went wrong…";
