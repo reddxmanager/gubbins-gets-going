@@ -2317,7 +2317,8 @@
         hideInputs();
         noMicBtn.classList.remove("vis");
 
-        document.body.className = "";
+        const prevMood = [...document.body.classList].find(c => c.startsWith('mood-'));
+        if (prevMood) document.body.classList.remove(prevMood);
         if (beat.mood) document.body.classList.add(`mood-${beat.mood}`);
         playMusicForMood(beat.mood);
 
@@ -3421,7 +3422,8 @@
         const lastBeat = lastEntry.beat;
 
         if (lastBeat.mood) {
-          document.body.className = "";
+          const prevMood = [...document.body.classList].find(c => c.startsWith('mood-'));
+          if (prevMood) document.body.classList.remove(prevMood);
           document.body.classList.add(`mood-${lastBeat.mood}`);
         }
 
