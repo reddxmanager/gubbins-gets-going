@@ -1904,6 +1904,10 @@
         // Kill the orbit, snap to centre above the card, show mouth overlay
         gubbinsEl.classList.remove("parked");
         gubbinsEl.classList.add("fc", "talking");
+        // Force GIF to restart from frame 1 every time it becomes visible
+        const mouth = document.getElementById("gubbinsMouth");
+        mouth.src = "";
+        mouth.src = "voice/gubbins-talking.gif";
       }
 
       function gubbinsShowParked() {
