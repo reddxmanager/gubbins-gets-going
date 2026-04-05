@@ -2689,9 +2689,13 @@
           const tail = line.slice(lastIdx).trim();
           if (tail) {
             // If we have a known speaker, check whether the tail ends with a
-            // bare "quoted string" — if so, split it off and attribute it
+            // bare "quoted string" — if so, split it off and attribute it.
+            // Handles both straight quotes " and curly/smart quotes \u201c\u201d
             if (prevSpeaker) {
-              const trailingQ = tail.match(/^([\s\S]*?)\s*"([^"]+)"\s*$/);
+              // Normalize curly quotes to straight so one regex covers both styles
+              const normTail = tail.replace(/\u201c/g, '"').replace(/\u201d/g, '"')
+                                   .replace(/\u2018/g, "'").replace(/\u2019/g, "'");
+              const trailingQ = normTail.match(/^([\s\S]*?)\s*"([^"]+)"\s*$/);
               if (trailingQ) {
                 const narPart = trailingQ[1].trim();
                 const qPart   = trailingQ[2];
