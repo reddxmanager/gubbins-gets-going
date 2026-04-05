@@ -242,7 +242,10 @@
         width: 100%;
         filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
         position: relative;
-        animation: gubbinsSpin 12s linear infinite;
+      }
+      /* Slow spin only while parked (narration is playing) */
+      #gubbins.parked .gubbins-body {
+        animation: gubbinsSpin 10s linear infinite;
       }
       @keyframes gubbinsSpin {
         from { transform: rotate(0deg); }
@@ -2392,7 +2395,27 @@
         const storyText = $("#storyText");
         const paragraphs = [];
 
-        for (const line of lines) {
+        // Split a line that may have [Speaker]: "..." embedded mid-sentence
+        // Returns array of sub-lines: narration prefix, dialogue(s), narration tail
+        function splitMidLine(line) {
+          if (/^\[[^\]]+\]:/.test(line)) return [line]; // already starts with speaker
+          const re = /\[([^\]]+)\]:\s*"([^"]*)"/g;
+          let m, lastIdx = 0;
+          const parts = [];
+          while ((m = re.exec(line)) !== null) {
+            const pre = line.slice(lastIdx, m.index).trim();
+            if (pre) parts.push(pre);
+            parts.push(`[${m[1]}]: "${m[2]}"`);
+            lastIdx = m.index + m[0].length;
+          }
+          const tail = line.slice(lastIdx).trim();
+          if (tail) parts.push(tail);
+          return parts.length > 0 ? parts : [line];
+        }
+
+        for (const rawLine of lines) {
+          const subLines = splitMidLine(rawLine);
+          for (const line of subLines) {
           if (line.includes("[THE END]")) continue;
           // Match [Speaker]: optionally followed by quoted or unquoted dialogue
           const speakerMatch = line.match(/^\[([^\]]+)\]:\s*/);
@@ -2435,7 +2458,8 @@
             storyText.appendChild(p);
             paragraphs.push({ el: p, speaker: null, text: line });
           }
-        }
+          } // end for subLines
+        } // end for rawLine
         console.log(
           `[parse] beat ${beat.beat_number}: ${paragraphs.length} paras, ${paragraphs.filter((p) => p.speaker).length} dialogue`,
         );

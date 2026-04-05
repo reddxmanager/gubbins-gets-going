@@ -350,7 +350,7 @@ RULES:
 1. Each response = ONE story beat: 2-3 short paragraphs of vivid narrative.
 2. End every beat at a moment of tension, wonder, or decision.
 3. End with a question to the hero.
-4. Character dialogue on its own line: [CHARACTER_NAME]: "Dialogue here."
+4. Character dialogue ALWAYS on its own separate line: [CHARACTER_NAME]: "Dialogue here." — NEVER embed dialogue inside a narration sentence. Break it to its own line first.
 5. The hero SPEAKS too! Write 1-2 lines of hero dialogue per beat using [${name}]: "Dialogue here." format. The hero is a character in this story, not just "you". Mix second-person narration with direct hero speech.
 6. Introduce 1-2 memorable characters in the first 3 beats.
 7. For EVERY new character, include a voice description in new_characters. Be vivid: age, gender, accent, vocal quality, emotion. E.g. "A gruff elderly dwarf with a deep gravelly voice, northern accent, grumpy but secretly warm"
@@ -358,6 +358,7 @@ RULES:
 9. Incorporate hero's responses naturally. Roll with wild/silly input.
 10. After beat 12, steer toward climax. By beat 15-18, satisfying conclusion.
 11. On final beat: "[THE END]" on its own line, then 2-sentence summary + gentle moral.
+12. Spell every word correctly. Proofread before responding. Never write common misspellings like "sudenly", "definately", "occured", "recieve", etc.
 
 STRICT JSON RESPONSE (no markdown fences):
 {"beat_number":1,"narrative":"text with [CHAR]: dialogue on own lines","sfx_prompt":"sound","mood":"wonder|tension|action|calm|mysterious|triumphant|silly|spooky","characters_present":["Name1"],"new_characters":{"CharName":"voice desc"},"prompt_to_hero":"Question","is_ending":false,"adventure_title":null}
@@ -368,6 +369,41 @@ STRICT JSON RESPONSE (no markdown fences):
 
 function contPrompt(name, action, num) {
   return `"${name}" responds: "${action}"\n\nContinue with beat ${num}. Same JSON. Only new_characters if brand new.`;
+}
+
+// Quick post-processing pass to correct common Claude spelling errors
+const TYPO_MAP = {
+  sudenly: "suddenly", suddenely: "suddenly", suddendly: "suddenly",
+  definately: "definitely", definitly: "definitely", defintely: "definitely",
+  occured: "occurred", ocurred: "occurred",
+  seperate: "separate", seperately: "separately",
+  recieve: "receive", recieves: "receives", recieved: "received",
+  beutiful: "beautiful", beatiful: "beautiful",
+  wierd: "weird", wierdly: "weirdly",
+  freind: "friend", freinds: "friends",
+  untill: "until", untilll: "until",
+  acheive: "achieve", acheived: "achieved",
+  begining: "beginning", begining: "beginning",
+  comming: "coming", runing: "running", stoping: "stopping",
+  therefor: "therefore", alright: "all right", alot: "a lot",
+  litteraly: "literally", litterally: "literally",
+  goverment: "government", enviroment: "environment",
+  pronounciation: "pronunciation", mischievious: "mischievous",
+  rythm: "rhythm", rythem: "rhythm", rhytm: "rhythm",
+  glamourous: "glamorous", humourous: "humorous",
+  passtime: "pastime", noone: "no one",
+};
+function fixTypos(text) {
+  if (!text) return text;
+  return text.replace(/\b([a-zA-Z']+)\b/g, (word) => {
+    const lower = word.toLowerCase();
+    const fix = TYPO_MAP[lower];
+    if (!fix) return word;
+    // Preserve leading capitalisation
+    return word[0] === word[0].toUpperCase()
+      ? fix[0].toUpperCase() + fix.slice(1)
+      : fix;
+  });
 }
 
 // ── Story ────────────────────────────────────────────────────────────
@@ -440,6 +476,9 @@ app.post("/spellbound-api/story", async (req, res) => {
         is_ending: false,
       };
     }
+    // Correct common spelling errors in the generated narrative
+    if (p.narrative) p.narrative = fixTypos(p.narrative);
+    if (p.prompt_to_hero) p.prompt_to_hero = fixTypos(p.prompt_to_hero);
     res.json(p);
   } catch (err) {
     console.error(err);
