@@ -2589,6 +2589,7 @@
       async function displayBeat(beat) {
         // Lock out any leftover inputs from the previous chapter immediately
         S.abortNarration = false;
+        S.sfxFired = false;
         hideInputs();
         noMicBtn.classList.remove("vis");
 
@@ -2636,16 +2637,8 @@
             }
           }).catch(() => {});
 
-        // Stop previous SFX; kick off background fetch for this beat's SFX
+        // Stop previous SFX
         if (S.sfxAudio) { S.sfxAudio.pause(); S.sfxAudio = null; }
-        S.sfxPromise = null;
-        if (beat.sfx_prompt && !S.muted && S.userElevenLabsKey) {
-          S.sfxPromise = fetch("/spellbound-api/sfx", {
-            method: "POST",
-            headers: elHeaders(),
-            body: JSON.stringify({ text: beat.sfx_prompt }),
-          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        }
 
         // PAGE ROLL ANIMATION
         const bookBody = $("#bookBody");
@@ -2958,16 +2951,22 @@
           const para = paragraphs[i];
           const audioData = await ttsPromises[i];
 
-          // At the first paragraph, await SFX (started during page animation — should be ready)
-          if (i === 0 && S.sfxPromise) {
-            const sfxData = await S.sfxPromise;
-            S.sfxPromise = null;
-            if (sfxData && sfxData.audio && !S.muted) {
-              const sfx = new Audio("data:audio/mpeg;base64," + sfxData.audio);
-              sfx.volume = 0.3;
-              sfx.play().catch(() => {});
-              S.sfxAudio = sfx;
-            }
+          // At the second paragraph, fire the SFX fetch — first para is always
+          // scene-setting, so the sound lands where the action starts
+          if (i === 1 && beat.sfx_prompt && !S.muted && !S.sfxFired && S.userElevenLabsKey) {
+            S.sfxFired = true;
+            fetch("/spellbound-api/sfx", {
+              method: "POST",
+              headers: elHeaders(),
+              body: JSON.stringify({ text: beat.sfx_prompt }),
+            }).then(r => r.ok ? r.json() : null).then(d => {
+              if (d && d.audio && !S.muted) {
+                const sfx = new Audio("data:audio/mpeg;base64," + d.audio);
+                sfx.volume = 0.3;
+                sfx.play().catch(() => {});
+                S.sfxAudio = sfx;
+              }
+            }).catch(() => {});
           }
 
 
