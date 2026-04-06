@@ -2753,11 +2753,40 @@
               console.log(`[parse] dialogue: speaker="${speaker}" text="${rest.slice(0, 40)}"`);
             }
           } else {
-            const p = document.createElement("p");
-            p.className = "para-pending";
-            p.textContent = line;
-            storyText.appendChild(p);
-            paragraphs.push({ el: p, speaker: null, text: line });
+            // Fallback: splitMidLine didn't catch a bare quote — give it a second
+            // chance here. Find the last "substantial quote" in the line and
+            // attribute it to lastSpeaker if one is known.
+            const normLine = line.replace(/\u201c/g, '"').replace(/\u201d/g, '"');
+            const allQuotes = [...normLine.matchAll(/"([^"]{4,})"/g)];
+            const lastQ = allQuotes.length > 0 ? allQuotes[allQuotes.length - 1] : null;
+            if (lastQ && lastSpeaker) {
+              // Narration prefix before the quote → separate narration paragraph
+              const narPart = line.slice(0, lastQ.index).trim();
+              const qPart   = lastQ[1];
+              if (narPart) {
+                const pNar = document.createElement("p");
+                pNar.className = "para-pending";
+                pNar.textContent = narPart;
+                storyText.appendChild(pNar);
+                paragraphs.push({ el: pNar, speaker: null, text: narPart });
+              }
+              // The quote → dialogue paragraph attributed to lastSpeaker
+              const pQ = document.createElement("p");
+              pQ.className = "dialogue para-pending";
+              pQ.innerHTML = `<span class="spk">${lastSpeaker}:</span> \u201c${qPart}\u201d`;
+              storyText.appendChild(pQ);
+              paragraphs.push({ el: pQ, speaker: lastSpeaker, text: qPart });
+              console.log(`[parse] bare-quote fallback: speaker="${lastSpeaker}" text="${qPart.slice(0, 50)}"`);
+            } else {
+              // Pure narration — if no quotes at all, clear lastSpeaker so
+              // subsequent unquoted narration doesn't get mis-attributed
+              if (!normLine.includes('"')) lastSpeaker = null;
+              const p = document.createElement("p");
+              p.className = "para-pending";
+              p.textContent = line;
+              storyText.appendChild(p);
+              paragraphs.push({ el: p, speaker: null, text: line });
+            }
           }
           } // end for subLines
         } // end for rawLine

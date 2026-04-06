@@ -1,0 +1,44 @@
+OK, I can see the problem. The splitMidLine function has the right idea but it's fragile. Let me trace your exact example:
+[Queen Abyssia]: "The Shell of Wandering Tides..."
+Her voice carries ancient power... "But know this: once you don the shell..."
+Line 2 goes through splitMidLine with prevSpeaker = "Queen Abyssia". The trailing quote regex should catch it. But there are multiple ways it silently fails:
+
+Claude mixes curly and straight quotes in the same line
+The line has nested quotes or a colon that trips the lazy [\s\S]*?
+The quote doesn't end at $ because there's trailing punctuation or whitespace Claude added
+
+The fix isn't to debug splitMidLine further. It's to add a fallback in the else branch that Replit never put there. Right now if splitMidLine doesn't split, the else branch just dumps it as narration with speaker: null. No second chance.
+Here's the patch. Hand-apply:
+FIND (around line 2755-2761):
+javascript          } else {
+            const p = document.createElement("p");
+            p.className = "para-pending";
+            p.textContent = line;
+            storyText.appendChild(p);
+            paragraphs.push({ el: p, speaker: null, text: line });
+          }
+REPLACE with:
+javascript          } else {
+            // Fallback: if line has quoted text and we know who spoke last, attribute it
+            const normLine = line.replace(/\u201c/g, '"').replace(/\u201d/g, '"');
+            const hasQuote = normLine.match(/"([^"]{4,})"/);
+            if (hasQuote && lastSpeaker) {
+              // This line has substantial quoted dialogue — attribute to last speaker
+              const p = document.createElement("p");
+              p.className = "dialogue para-pending";
+              p.innerHTML = `<span class="spk">${lastSpeaker}:</span> ${line}`;
+              storyText.appendChild(p);
+              paragraphs.push({ el: p, speaker: lastSpeaker, text: line });
+              console.log(`[parse] bare-quote fallback: speaker="${lastSpeaker}" text="${line.slice(0, 50)}"`);
+            } else {
+              // Pure narration — reset speaker
+              if (!/[""\u201c\u201d]/.test(line)) lastSpeaker = null;
+              const p = document.createElement("p");
+              p.className = "para-pending";
+              p.textContent = line;
+              storyText.appendChild(p);
+              paragraphs.push({ el: p, speaker: null, text: line });
+            }
+          }
+The logic is simple: if splitMidLine failed to catch it, this branch checks if the line has a quote of 4+ characters and a lastSpeaker exists. If yes, attribute it. If the line has no quotes at all, reset lastSpeaker so narration that follows doesn't get mis-attributed.
+Open your browser console after applying. You should see [parse] bare-quote fallback: speaker="Queen Abyssia" for that second line. If you see it, the voice system will pick it up from there.

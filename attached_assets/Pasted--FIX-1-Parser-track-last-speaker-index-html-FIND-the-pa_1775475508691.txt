@@ -1,0 +1,68 @@
+═══ FIX 1: Parser — track last speaker (index.html) ═══
+
+FIND the paragraph building loop in displayBeat() (around line 784-801):
+
+  for(const line of lines){
+    if(line.includes('[THE END]')) continue;
+    const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
+    const p  = document.createElement('p');
+    if(dm){
+      const [,speaker,text] = dm;
+      p.className = 'dialogue para-pending';
+      p.innerHTML = `<span class="spk">${speaker}:</span> ${text}`;
+      storyText.appendChild(p);
+      paragraphs.push({ el:p, speaker, text });
+      console.log(`[parse] dialogue: speaker="${speaker}" text="${text.slice(0,40)}"`);
+    } else {
+      p.className = 'para-pending';
+      p.textContent = line;
+      storyText.appendChild(p);
+      paragraphs.push({ el:p, speaker:null, text:line });
+    }
+  }
+
+REPLACE with:
+
+  let lastSpeaker = null;
+
+  for(const line of lines){
+    if(line.includes('[THE END]')) continue;
+    const dm = line.match(/^\[([^\]]+)\]:\s*"?(.+?)"?\s*$/);
+    const p  = document.createElement('p');
+    if(dm){
+      const [,speaker,text] = dm;
+      lastSpeaker = speaker;
+      p.className = 'dialogue para-pending';
+      p.innerHTML = `<span class="spk">${speaker}:</span> ${text}`;
+      storyText.appendChild(p);
+      paragraphs.push({ el:p, speaker, text });
+      console.log(`[parse] dialogue: speaker="${speaker}" text="${text.slice(0,40)}"`);
+    } else {
+      // Check if this line has quoted dialogue from the last speaker
+      const quoteMatch = line.match(/"([^"]{4,})"/);
+      if(quoteMatch && lastSpeaker){
+        // Line has quotes and a recent speaker — attribute to them
+        p.className = 'dialogue para-pending';
+        p.innerHTML = `<span class="spk">${lastSpeaker}:</span> ${line}`;
+        storyText.appendChild(p);
+        paragraphs.push({ el:p, speaker:lastSpeaker, text:line });
+        console.log(`[parse] continued dialogue: speaker="${lastSpeaker}" text="${line.slice(0,40)}"`);
+      } else {
+        // Pure narration — reset speaker tracking
+        lastSpeaker = null;
+        p.className = 'para-pending';
+        p.textContent = line;
+        storyText.appendChild(p);
+        paragraphs.push({ el:p, speaker:null, text:line });
+      }
+    }
+  }
+═══ FIX 2: System prompt — force re-tagging (server.js) ═══
+
+FIND rule 4 in sysPrompt() (around line 209):
+
+4. Character dialogue on its own line: [CHARACTER_NAME]: "Dialogue here."
+
+REPLACE with:
+
+4. Character dialogue on its own line: [CHARACTER_NAME]: "Dialogue here." If a character speaks across multiple paragraphs, RETAG every paragraph with [CHARACTER_NAME]: even for continuations. NEVER write untagged dialogue.
