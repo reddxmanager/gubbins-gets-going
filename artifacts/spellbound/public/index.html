@@ -2676,36 +2676,56 @@
         // Also catches bare trailing quotes and attributes them to prevSpeaker
         // when Claude writes: "Narration prose. "Continued dialogue without tag.""
         function splitMidLine(line, prevSpeaker) {
-          if (/^\[[^\]]+\]:/.test(line)) return [line]; // already starts with speaker
-          const re = /\[([^\]]+)\]:\s*"([^"]*)"/g;
+          // Normalize curly/smart quotes to straight so all regex works uniformly
+          const norm = line.replace(/\u201c/g, '"').replace(/\u201d/g, '"')
+                           .replace(/\u2018/g, "'").replace(/\u2019/g, "'");
+
+          // Split on ALL [Speaker]: occurrences — even when the line starts with one
+          // (the old early-return guard was dropping second speakers on the same line)
+          const re = /\[([^\]]+)\]:\s*/g;
+          const splits = [];
           let m, lastIdx = 0;
-          const parts = [];
-          while ((m = re.exec(line)) !== null) {
-            const pre = line.slice(lastIdx, m.index).trim();
-            if (pre) parts.push(pre);
-            parts.push(`[${m[1]}]: "${m[2]}"`);
-            lastIdx = m.index + m[0].length;
-          }
-          const tail = line.slice(lastIdx).trim();
-          if (tail) {
-            // If we have a known speaker, check whether the tail ends with a
-            // bare "quoted string" — if so, split it off and attribute it.
-            // Handles both straight quotes " and curly/smart quotes \u201c\u201d
-            if (prevSpeaker) {
-              // Normalize curly quotes to straight so one regex covers both styles
-              const normTail = tail.replace(/\u201c/g, '"').replace(/\u201d/g, '"')
-                                   .replace(/\u2018/g, "'").replace(/\u2019/g, "'");
-              const trailingQ = normTail.match(/^([\s\S]*?)\s*"([^"]+)"\s*$/);
-              if (trailingQ) {
-                const narPart = trailingQ[1].trim();
-                const qPart   = trailingQ[2];
-                if (narPart) parts.push(narPart); // narration prefix
-                parts.push(`[${prevSpeaker}]: "${qPart}"`); // attributed quote
-              } else {
-                parts.push(tail);
-              }
+          while ((m = re.exec(norm)) !== null) {
+            const pre = norm.slice(lastIdx, m.index).trim();
+            if (pre) splits.push({ speaker: null, text: pre });
+            // Speaker's content runs until the next [Speaker]: tag or end of line
+            const savedIndex = re.lastIndex;
+            const nextMatch = re.exec(norm);
+            let end;
+            if (nextMatch) {
+              end = nextMatch.index;
+              re.lastIndex = nextMatch.index; // rewind so main loop catches it next
             } else {
-              parts.push(tail);
+              end = norm.length;
+              re.lastIndex = savedIndex;
+            }
+            const content = norm.slice(savedIndex, end).trim();
+            splits.push({ speaker: m[1], text: content });
+            lastIdx = end;
+          }
+          // Anything remaining after all speaker tags
+          const tail = norm.slice(lastIdx).trim();
+          if (tail) splits.push({ speaker: null, text: tail });
+
+          if (splits.length === 0) return [line];
+
+          // Rebuild into tagged lines for the main parser
+          const parts = [];
+          let lastSpk = prevSpeaker;
+          for (const s of splits) {
+            if (s.speaker) {
+              lastSpk = s.speaker;
+              parts.push(`[${s.speaker}]: ${s.text}`);
+            } else if (s.text) {
+              // Bare text — check for a trailing "quoted segment" to attribute
+              const trailingQ = s.text.match(/^([\s\S]*?)\s*"([^"]{4,})"\s*$/);
+              if (trailingQ && lastSpk) {
+                const narPart = trailingQ[1].trim();
+                if (narPart) parts.push(narPart);
+                parts.push(`[${lastSpk}]: "${trailingQ[2]}"`);
+              } else {
+                parts.push(s.text);
+              }
             }
           }
           return parts.length > 0 ? parts : [line];

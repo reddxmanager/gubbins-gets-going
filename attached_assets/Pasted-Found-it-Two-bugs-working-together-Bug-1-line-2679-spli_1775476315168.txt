@@ -1,0 +1,101 @@
+Found it. Two bugs working together:
+Bug 1 (line 2679): splitMidLine has an early return when the line starts with [Speaker]:. It assumes "already parsed, nothing to split." But Claude put TWO speakers on one line: [Barnaby]: "..." [Red]: "...". The early return skips the second speaker entirely.
+Bug 2 (line 2739-2744): After extracting Barnaby's quoted dialogue, the narrativeTail is [Red]: "Do you really think it could be a trea — and it gets dumped as plain narration with speaker: null.
+One fix handles both. Replace the early return in splitMidLine so it splits ALL [Speaker]: "..." occurrences on a single line:
+FIND (line 2678-2712):
+javascript        function splitMidLine(line, prevSpeaker) {
+          if (/^\[[^\]]+\]:/.test(line)) return [line]; // already starts with speaker
+          const re = /\[([^\]]+)\]:\s*"([^"]*)"/g;
+          let m, lastIdx = 0;
+          const parts = [];
+          while ((m = re.exec(line)) !== null) {
+            const pre = line.slice(lastIdx, m.index).trim();
+            if (pre) parts.push(pre);
+            parts.push(`[${m[1]}]: "${m[2]}"`);
+            lastIdx = m.index + m[0].length;
+          }
+          const tail = line.slice(lastIdx).trim();
+          if (tail) {
+            // If we have a known speaker, check whether the tail ends with a
+            // bare "quoted string" — if so, split it off and attribute it.
+            // Handles both straight quotes " and curly/smart quotes \u201c\u201d
+            if (prevSpeaker) {
+              // Normalize curly quotes to straight so one regex covers both styles
+              const normTail = tail.replace(/\u201c/g, '"').replace(/\u201d/g, '"')
+                                   .replace(/\u2018/g, "'").replace(/\u2019/g, "'");
+              const trailingQ = normTail.match(/^([\s\S]*?)\s*"([^"]+)"\s*$/);
+              if (trailingQ) {
+                const narPart = trailingQ[1].trim();
+                const qPart   = trailingQ[2];
+                if (narPart) parts.push(narPart); // narration prefix
+                parts.push(`[${prevSpeaker}]: "${qPart}"`); // attributed quote
+              } else {
+                parts.push(tail);
+              }
+            } else {
+              parts.push(tail);
+            }
+          }
+          return parts.length > 0 ? parts : [line];
+        }
+REPLACE with:
+javascript        function splitMidLine(line, prevSpeaker) {
+          // Normalize curly quotes so all regex works on straight quotes
+          const norm = line.replace(/\u201c/g, '"').replace(/\u201d/g, '"')
+                          .replace(/\u2018/g, "'").replace(/\u2019/g, "'");
+
+          // Split on ALL [Speaker]: occurrences, even if line starts with one
+          const re = /\[([^\]]+)\]:\s*/g;
+          const splits = [];
+          let m, lastIdx = 0;
+          while ((m = re.exec(norm)) !== null) {
+            const pre = norm.slice(lastIdx, m.index).trim();
+            if (pre) splits.push({ speaker: null, text: pre });
+            // Find this speaker's content (runs until next [Speaker]: or end of line)
+            const nextMatch = re.exec(norm);
+            let end;
+            if (nextMatch) {
+              end = nextMatch.index;
+              re.lastIndex = nextMatch.index; // rewind so next iteration catches it
+            } else {
+              end = norm.length;
+            }
+            const content = norm.slice(m.index + m[0].length, end).trim();
+            splits.push({ speaker: m[1], text: content });
+            lastIdx = end;
+          }
+          // Anything left after all speakers
+          const tail = norm.slice(lastIdx).trim();
+          if (tail) splits.push({ speaker: null, text: tail });
+
+          if (splits.length === 0) return [line];
+
+          // Rebuild into tagged lines for the main parser
+          const parts = [];
+          let lastSpk = prevSpeaker;
+          for (const s of splits) {
+            if (s.speaker) {
+              lastSpk = s.speaker;
+              parts.push(`[${s.speaker}]: ${s.text}`);
+            } else if (s.text) {
+              // Bare text — check for trailing quote to attribute
+              const trailingQ = s.text.match(/^(.*?)\s*"([^"]{4,})"\s*$/);
+              if (trailingQ && lastSpk) {
+                const narPart = trailingQ[1].trim();
+                if (narPart) parts.push(narPart);
+                parts.push(`[${lastSpk}]: "${trailingQ[2]}"`);
+              } else {
+                parts.push(s.text);
+              }
+            }
+          }
+          return parts.length > 0 ? parts : [line];
+        }
+This handles every case Claude throws at you:
+
+[A]: "text" [B]: "text" on one line → splits into two tagged lines
+[A]: "text" narration "bare quote" → splits and attributes bare quote
+narration [A]: "text" mid-line → splits narration from dialogue
+Single speaker → works same as before
+
+Hand-apply this one. It's the splitMidLine function only, nothing else changes.
